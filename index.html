@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bavariya Poygasi</title>
+<style>
+  body{margin:0;overflow:hidden;background:#000;font-family:'Segoe UI',Arial,sans-serif;color:#fff}
+  canvas{display:block}
+  .hud{position:fixed;text-shadow:0 1px 3px #000;pointer-events:none}
+  .box{background:rgba(10,12,18,.6);padding:6px 14px;border-radius:3px}
+  #top{left:16px;top:14px;display:flex;gap:8px;font-size:12px}
+  #top b{display:block;font-size:30px}
+  #board{left:16px;top:90px;width:190px;font-size:13px}
+  #board div{background:rgba(10,12,18,.55);margin-bottom:2px;padding:4px 8px}
+  #board div.me{background:rgba(255,255,255,.88);color:#111;text-shadow:none;font-weight:700}
+  #time{left:50%;top:14px;transform:translateX(-50%);font:700 24px monospace}
+  #map{right:16px;top:14px}
+  #dash{left:50%;bottom:8px;transform:translateX(-50%)}
+  #msg{left:50%;top:34%;transform:translate(-50%,-50%);font-size:80px;font-weight:900;text-align:center;white-space:nowrap}
+  #help{left:16px;bottom:10px;font-size:12px;opacity:.8;line-height:1.6}
+  @media(max-width:900px){#board,#help{display:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="top" class="hud"><div class="box">O'RIN<b id="pos">6/6</b></div><div class="box">AYLANA<b id="lap">1/3</b></div></div>
+<div id="board" class="hud"></div>
+<div id="time" class="hud box">0:00.000</div>
+<canvas id="map" class="hud box" width="170" height="150"></canvas>
+<canvas id="dash" class="hud" width="520" height="170"></canvas>
+<div id="msg" class="hud"></div>
+<div id="help" class="hud">W/↑ gaz · S/↓ tormoz<br>A/D burilish · Space drift<br>Shift nitro · C kamera<br>R trassaga · P pauza</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+
+/* ---------- Sahna, yorug'lik, osmon ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xaec4d8, 220, 1400);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 2000);
+
+const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false,
+  vertexShader: 'varying vec3 p; void main(){p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `varying vec3 p;
+    float h(vec2 v){v=fract(v*vec2(123.34,456.21));v+=dot(v,v+45.32);return fract(v.x*v.y);}
+    float n(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);
+      return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+    void main(){vec3 d=normalize(p);
+      vec3 c=mix(vec3(.55,.68,.8),vec3(.08,.24,.55),pow(max(d.y,0.),.55));
+      vec2 u=d.xz/(d.y+.15)*2.;
+      float k=0.,a=.5;vec2 q=u;for(int i=0;i<6;i++){k+=a*n(q);q=q*2.13+17.;a*=.5;}
+      c=mix(c,mix(vec3(.72,.77,.85),vec3(1.),smoothstep(.55,.85,k)),smoothstep(.48,.78,k)*smoothstep(.02,.22,d.y));
+      gl_FragColor=vec4(c,1.);}`
+}));
+sky.renderOrder = -1;
+scene.add(sky);
+
+// Mashina bo'yog'ida osmon aks etishi uchun muhit xaritasi
+const envScene = new THREE.Scene();
+envScene.add(sky.clone());
+const envMap = new THREE.PMREMGenerator(renderer).fromScene(envScene, 0, 1, 1000).texture;
+
+scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x40502a, 1.1));
+const sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 250 });
+sun.shadow.bias = -0.0005;
+scene.add(sun, sun.target);
+
+/* ---------- Teksturalar ---------- */
+function noiseTexture(base, spread, rx, ry) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = `rgb(${base})`; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 14000; i++) {
+    const d = rand(-spread, spread);
+    g.fillStyle = `rgb(${base.map(v => v + d | 0)})`;
+    g.fillRect(rand(0, 256), rand(0, 256), 2, 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
+
+function add(geo, material, x = 0, y = 0, z = 0, parent = scene) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+const ground = add(new THREE.PlaneGeometry(2000, 2000), mat(0xffffff, { map: noiseTexture([72, 105, 42], 22, 250, 250) }), 0, -0.05, 0);
+ground.rotation.x = -Math.PI / 2;
+
+/* ---------- Trassa ---------- */
+const N = 800, W = 16, LIMIT = W / 2 + 5.5;
+const curve = new THREE.CatmullRomCurve3(
+  [[0,-150],[0,0],[0,120],[50,200],[140,190],[170,110],[120,40],[160,-40],[240,-90],[220,-190],[130,-230],[40,-220]]
+  .map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal');
+const P = curve.getSpacedPoints(N).slice(0, N);
+const T = P.map((_, i) => P[(i + 1) % N].clone().sub(P[(i - 1 + N) % N]).normalize());
+const L = T.map(t => new THREE.Vector3(t.z, 0, -t.x));   // chap tomon
+const STEP = curve.getLength() / N;
+const at = (i, off, y = 0) => P[i].clone().addScaledVector(L[i], off).setY(y);
+
+function ribbon(o1, o2, y1, y2, material, colorFn) {
+  const pos = [], uv = [], col = [];
+  for (let i = 0; i < N; i++) {
+    const a = at(i, o1, y1), b = at(i, o2, y2);
+    const j = (i + 1) % N, c = at(j, o1, y1), d = at(j, o2, y2);
+    const v0 = i * STEP / 10, v1 = (i + 1) * STEP / 10;
+    for (const [p, u, v] of [[a,0,v0],[b,1,v0],[c,0,v1],[b,1,v0],[d,1,v1],[c,0,v1]]) {
+      pos.push(p.x, p.y, p.z); uv.push(u, v);
+      if (colorFn) col.push(...colorFn(i));
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (colorFn) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const m = add(g, material);
+  m.castShadow = false;
+  return m;
+}
+
+ribbon(W/2, -W/2, .02, .02, mat(0xffffff, { map: noiseTexture([68, 69, 73], 20, 2, 1), roughness: .9 }));
+ribbon(3, 1.2, .028, .028, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .16, depthWrite: false }));
+ribbon(-1.2, -3, .028, .028, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .16, depthWrite: false }));
+const paint = mat(0xe8e8e8);
+ribbon(W/2 - .3, W/2 - .6, .035, .035, paint);
+ribbon(-W/2 + .6, -W/2 + .3, .035, .035, paint);
+const curbMat = mat(0xffffff, { vertexColors: true });
+const curbColor = i => (i >> 2) % 2 ? [.6, .02, .02] : [.85, .85, .85];
+const gravel = mat(0xffffff, { map: noiseTexture([160, 140, 108], 30, 2, 1) });
+for (const s of [1, -1]) {
+  const strip = (a, b, y, m, f) => ribbon(Math.max(a*s, b*s), Math.min(a*s, b*s), y, y, m, f);
+  strip(W/2, W/2 + 1.2, .05, curbMat, curbColor);
+  strip(W/2 + 1.2, W/2 + 4, .01, gravel);
+  // Uzluksiz metall to'siq
+  ribbonWall(s * (LIMIT + 1), .45, 1.0, mat(0xb8bec6, { metalness: .8, roughness: .35, envMap, side: THREE.DoubleSide }));
+  for (let i = 0; i < N; i += 4) add(new THREE.BoxGeometry(.18, 1, .18), mat(0x555b63), 0, 0, 0).position.copy(at(i, s * (LIMIT + 1.15), .5));
+}
+function ribbonWall(off, y1, y2, material) { ribbon(off, off, y1, y2, material); }
+
+// Start/finish chizig'i va arka
+const start = new THREE.Group();
+start.position.copy(P[0]);
+start.rotation.y = Math.atan2(T[0].x, T[0].z);
+scene.add(start);
+for (let x = 0; x < 16; x++) for (let z = 0; z < 2; z++)
+  add(new THREE.BoxGeometry(1, .02, 1), mat((x + z) % 2 ? 0x111111 : 0xeeeeee), x - 7.5, .04, z - .5, start);
+for (const x of [-10, 10]) add(new THREE.BoxGeometry(.6, 8, .6), mat(0x222831), x, 4, 0, start);
+add(new THREE.BoxGeometry(21, 1.6, .8), mat(0x1f4fa8), 0, 7.6, 0, start);
+
+/* ---------- Atrof-muhit ---------- */
+const clear = (x, z, r) => P.every(p => (p.x - x) ** 2 + (p.z - z) ** 2 > r * r);
+
+// Rasmli (yaproqli) tekstura yasash
+function drawTexture(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'));
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+const leaf = (g, x, y, r, hue, light) => {
+  g.fillStyle = `hsl(${hue},45%,${light}%)`;
+  g.beginPath(); g.ellipse(x, y, r, r * .55, rand(-1, 1), 0, 7); g.fill();
+};
+const spruceTex = drawTexture(256, 512, g => {
+  g.fillStyle = '#3b2a1c'; g.fillRect(120, 300, 16, 212);
+  for (let y = 20; y < 460; y += 5) {
+    const half = 8 + (y / 460) * 112 * rand(.7, 1);
+    for (let k = 0; k < half / 2.5; k++) {
+      const dx = rand(-half, half);
+      leaf(g, 128 + dx, y + Math.abs(dx) * .22 + rand(-5, 5), rand(5, 11), rand(95, 140), rand(11, 27));
+    }
+  }
+});
+const oakTex = drawTexture(256, 512, g => {
+  g.fillStyle = '#4a3726'; g.fillRect(117, 280, 22, 232);
+  for (let i = 0; i < 1500; i++) {
+    const a = rand(0, 7), r = Math.sqrt(Math.random());
+    const x = 128 + Math.cos(a) * r * 112, y = 200 + Math.sin(a) * r * 165;
+    leaf(g, x, y, rand(6, 12), rand(75, 115), rand(14, 24) + (200 - y) * .07);
+  }
+});
+const grassTex = drawTexture(128, 64, g => {
+  for (let i = 0; i < 90; i++) {
+    const x = rand(8, 120);
+    g.strokeStyle = `hsl(${rand(70, 105)},45%,${rand(20, 38)}%)`; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x, 64); g.quadraticCurveTo(x, 40, x + rand(-14, 14), rand(4, 34)); g.stroke();
+  }
+});
+
+// Uchta kesishgan tekislik: har tomondan hajmli ko'rinadi
+function crossGeometry(w, h) {
+  const pos = [], uv = [], nor = [];
+  for (let k = 0; k < 6; k++) {
+    const a = k * Math.PI / 3, x = Math.cos(a) * w / 2, z = Math.sin(a) * w / 2;
+    for (const [side, v] of [[-1,0],[1,0],[1,1],[-1,0],[1,1],[-1,1]]) {
+      pos.push(x * side, h * v, z * side); uv.push((side + 1) / 2, v); nor.push(0, 1, 0);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return g;
+}
+const dummy = new THREE.Object3D();
+function plant(geo, map, spots, shadow) {
+  const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ map, alphaTest: .4 }), spots.length);
+  const tint = new THREE.Color();
+  spots.forEach(([x, z, sc], i) => {
+    dummy.position.set(x, 0, z); dummy.scale.setScalar(sc); dummy.rotation.y = rand(0, 7); dummy.updateMatrix();
+    m.setMatrixAt(i, dummy.matrix);
+    m.setColorAt(i, tint.setScalar(rand(.75, 1.15)));
+  });
+  m.castShadow = shadow;
+  scene.add(m);
+}
+function forest(count, minDist) {
+  const list = [];
+  while (list.length < count) {
+    const x = rand(-220, 450), z = rand(-420, 390);
+    if (clear(x, z, minDist)) list.push([x, z, rand(.7, 1.5)]);
+  }
+  return list;
+}
+plant(crossGeometry(7.5, 14), spruceTex, forest(2300, 27), true);
+plant(crossGeometry(9, 12), oakTex, forest(450, 24), true);
+
+const tufts = [];
+for (let i = 0; i < 9000; i++) {
+  const j = Math.random() * N | 0, p = at(j, (Math.random() < .5 ? -1 : 1) * rand(LIMIT + 1.8, LIMIT + 14));
+  if (clear(p.x, p.z, LIMIT + 1.5)) tufts.push([p.x, p.z, rand(.6, 1.5)]);
+}
+plant(crossGeometry(1.6, .7), grassTex, tufts, false);
+
+// Uzluksiz tog' tizmasi: o'rmon, qoya va qor
+{
+  const A = 360, R = 14, pos = [], col = [], idx = [], c = new THREE.Color();
+  const wave = (a, r) => Math.sin(a * 5 + r) * .5 + Math.sin(a * 11 - r * .7) * .28 +
+    Math.sin(a * 29 + r * 1.9) * .14 + Math.sin(a * 67 - r * 1.3) * .08;
+  for (let j = 0; j <= R; j++) for (let i = 0; i <= A; i++) {
+    const a = i / A * Math.PI * 2, t = j / R, r = 540 + t * 260;
+    const h = Math.max(0, Math.sin(t * Math.PI)) * (85 + 75 * wave(a, t * 5)) + rand(-3, 3) * Math.sin(t * Math.PI);
+    pos.push(100 + Math.cos(a) * r, h - 2, Math.sin(a) * r);
+    c.set(h > 112 ? 0xe9eef5 : h > 62 ? 0x6d6a66 : 0x2f4a30).offsetHSL(0, 0, rand(-.025, .025));
+    col.push(c.r, c.g, c.b);
+  }
+  for (let j = 0; j < R; j++) for (let i = 0; i < A; i++) {
+    const a = j * (A + 1) + i, b = a + 1, d = a + A + 1;
+    idx.push(a, b, d, b, d + 1, d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  scene.add(new THREE.Mesh(g, mat(0xffffff, { vertexColors: true, flatShading: true })));
+}
+
+// Reklama taxtalari (o'ylab topilgan nomlar)
+const ads = [['TURBO UZ', '#c8102e'], ['SAMARQAND GP', '#0b3d91'], ['NITRO+', '#111111'], ['BAVARIYA', '#00806a']]
+  .map(([text, bg]) => new THREE.MeshStandardMaterial({ map: drawTexture(512, 72, g => {
+    g.fillStyle = bg; g.fillRect(0, 0, 512, 72);
+    g.fillStyle = '#fff'; g.font = 'italic 900 44px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, 256, 38);
+  }) }));
+for (let i = 20, k = 0; i < N; i += 28, k++) {
+  const side = k % 3 ? 1 : -1;
+  const board = add(new THREE.PlaneGeometry(8, 1.15), ads[k % ads.length]);
+  board.position.copy(at(i, side * (LIMIT + .7), .85));
+  board.rotation.y = Math.atan2(-side * L[i].x, -side * L[i].z);
+}
+
+// Burilishlardagi shina to'plamlari
+{
+  const list = [];
+  for (let i = 0; i < N; i += 2) {
+    const a = T[i], b = T[(i + 12) % N], turn = a.z * b.x - a.x * b.z;   // musbat = chapga
+    if (Math.abs(turn) > .22) for (let y = 0; y < 3; y++) list.push([at(i, -Math.sign(turn) * (LIMIT + .45), .17 + y * .3), y]);
+  }
+  const geo = new THREE.TorusGeometry(.38, .16, 8, 14); geo.rotateX(Math.PI / 2);
+  const tyres = new THREE.InstancedMesh(geo, mat(0xffffff, { roughness: .9 }), list.length);
+  list.forEach(([p, y], i) => {
+    dummy.position.copy(p); dummy.scale.setScalar(1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+    tyres.setMatrixAt(i, dummy.matrix);
+    tyres.setColorAt(i, new THREE.Color(y === 1 ? 0xd8d8d8 : 0x151515));
+  });
+  tyres.castShadow = true;
+  scene.add(tyres);
+}
+
+// Chiroq ustunlari
+for (let i = 10; i < N; i += 50) {
+  const g = new THREE.Group();
+  g.position.copy(at(i, LIMIT + 3));
+  g.rotation.y = Math.atan2(-L[i].x, -L[i].z);
+  scene.add(g);
+  add(new THREE.CylinderGeometry(.12, .2, 11, 8), mat(0x6b737d, { metalness: .6 }), 0, 5.5, 0, g);
+  add(new THREE.BoxGeometry(.15, .15, 2.4), mat(0x6b737d), 0, 11, 1.1, g);
+  add(new THREE.BoxGeometry(.7, .2, .9), mat(0xffffff, { emissive: 0xfff2cc, emissiveIntensity: .6 }), 0, 10.9, 2.2, g);
+}
+
+// Tomoshabinlar tribunasi (start yonida)
+const stand = new THREE.Group(); start.add(stand);
+for (let r = 0; r < 6; r++) {
+  add(new THREE.BoxGeometry(2, 1 + r, 50), mat(0x8a9099), -19 - r * 2, (1 + r) / 2, 10, stand);
+  for (let k = 0; k < 55; k++)
+    add(new THREE.BoxGeometry(.5, .8, .5), mat(new THREE.Color().setHSL(Math.random(), .6, .5)),
+        -19 - r * 2, r + 1.4, rand(-14, 34), stand).castShadow = false;
+}
+add(new THREE.BoxGeometry(14, .3, 52), mat(0xdfe3e8), -24, 10, 10, stand);
+
+/* ---------- Mashina modeli ---------- */
+// Kesimlar bo'ylab silliq kuzov yasash: [z, yarim en, past, tepa]
+function loft(sections, material, parent, power = 3.2) {
+  const rows = [], n = sections.length, M = 40;
+  for (let i = 0; i < n - 1; i++) for (let s = 0; s < 6; s++) {
+    const t = s / 6, p = [0, 1, 2, 3].map(k => sections[THREE.MathUtils.clamp(i + k - 1, 0, n - 1)]);
+    rows.push([0, 1, 2, 3].map(c => .5 * (2 * p[1][c] + (p[2][c] - p[0][c]) * t +
+      (2 * p[0][c] - 5 * p[1][c] + 4 * p[2][c] - p[3][c]) * t * t +
+      (3 * p[1][c] - p[0][c] - 3 * p[2][c] + p[3][c]) * t * t * t)));
+  }
+  rows.push(sections[n - 1]);
+  const pos = [], idx = [], curveP = v => Math.sign(v) * Math.abs(v) ** (2 / power);
+  const ring = ([z, hw, lo, hi]) => {
+    for (let j = 0; j < M; j++) {
+      const a = j / M * Math.PI * 2;
+      pos.push(hw * curveP(Math.cos(a)), (lo + hi) / 2 + (hi - lo) / 2 * curveP(Math.sin(a)), z);
+    }
+  };
+  rows.forEach(ring);
+  for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < M; j++) {
+    const a = i * M + j, b = i * M + (j + 1) % M;
+    idx.push(a, b, a + M, b, b + M, a + M);
+  }
+  for (const [row, back] of [[rows[0], true], [rows[rows.length - 1], false]]) {
+    const start = pos.length / 3;
+    ring(row);
+    pos.push(0, (row[2] + row[3]) / 2, row[0]);
+    for (let j = 0; j < M; j++) {
+      const a = start + j, b = start + (j + 1) % M;
+      idx.push(start + M, back ? b : a, back ? a : b);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return add(g, material, 0, 0, 0, parent);
+}
+function label(text, w, h, bg, fg) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  g.fillStyle = fg; g.font = `900 ${h * .7}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, w / 2, h * .54);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map: t, roughness: .5 });
+}
+function makeCar(color, number) {
+  const car = new THREE.Group();
+  const body = new THREE.MeshPhysicalMaterial({ color, metalness: .6, roughness: .28, clearcoat: 1, clearcoatRoughness: .04, envMap, envMapIntensity: 1.3 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0b141d, metalness: .9, roughness: .03, envMap, envMapIntensity: 1.6 });
+  const black = mat(0x0c0c0e, { roughness: .55 });
+  const rubber = mat(0x101012, { roughness: .95 });
+  const chrome = mat(0xc9ced6, { metalness: 1, roughness: .18, envMap });
+  const tail = mat(0x660000, { emissive: 0xff1420, emissiveIntensity: 1.3 });
+  const head = mat(0xffffff, { emissive: 0xfff4d0, emissiveIntensity: 1.2 });
+  const box = (w, h, d, m, x, y, z) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, car);
+
+  loft([[-2.36,.84,.5,.98],[-2.15,.98,.38,1.07],[-1.45,1.07,.34,1.09],[-.6,.94,.34,1.02],
+        [.45,.93,.34,.99],[1.45,1.05,.34,.91],[2.05,.95,.34,.76],[2.42,.68,.37,.6]], body, car);
+  loft([[-1.65,.6,.92,1.06],[-1,.72,.92,1.35],[-.35,.76,.92,1.49],[.2,.73,.92,1.45],[1.2,.62,.88,1.0]], glass, car, 2.6);
+  loft([[-.95,.56,1.31,1.4],[-.4,.64,1.4,1.52],[.25,.57,1.36,1.48]], body, car, 2.6);
+
+  // Spoyler, bamper, diffuzor
+  box(2.1, .06, .42, black, 0, 1.4, -2.15);
+  for (const x of [-1.07, 1.07]) box(.05, .26, .52, body, x, 1.38, -2.15);
+  for (const x of [-.55, .55]) box(.06, .36, .14, black, x, 1.21, -2.08);
+  box(1.75, .24, .3, black, 0, .47, -2.28);
+  for (let x = -.45; x <= .46; x += .22) box(.03, .2, .32, rubber, x, .38, -2.36);
+  box(2.0, .07, .5, black, 0, .34, 2.2);
+  box(1.0, .2, .1, black, 0, .5, 2.4);
+  for (const x of [-.97, .97]) box(.12, .16, 1.9, black, x, .4, 0);
+
+  // Orqa chiroqlar, raqam, chiqarish quvurlari
+  box(1.5, .035, .05, tail, 0, .85, -2.38);
+  add(new THREE.PlaneGeometry(.62, .17), label('01 UZ ' + number, 256, 70, '#f4f4f4', '#111'), 0, .68, -2.375, car).rotation.y = Math.PI;
+  for (const side of [-1, 1]) {
+    add(new THREE.CapsuleGeometry(.055, .34, 4, 10), tail, side * .56, .85, -2.37, car).rotation.z = Math.PI / 2 + side * .08;
+    add(new THREE.TorusGeometry(.1, .025, 8, 18), chrome, side * .55, .47, -2.45, car);
+    add(new THREE.CircleGeometry(.09, 18), rubber, side * .55, .47, -2.44, car).rotation.y = Math.PI;
+    add(new THREE.CapsuleGeometry(.06, .26, 4, 10), head, side * .56, .69, 2.3, car).rotation.z = Math.PI / 2 - side * .25;
+    box(.3, .04, .08, black, side * .9, 1.08, .78);
+    add(new THREE.SphereGeometry(.13, 14, 10), body, side * 1.08, 1.12, .76, car).scale.set(1.2, .75, .9);
+    const plate = add(new THREE.CircleGeometry(.27, 24), label(String(number), 128, 128, '#fff', '#111'), side * 1.005, .74, -.2, car);
+    plate.rotation.y = side * Math.PI / 2;
+  }
+
+  // G'ildiraklar va arkalar
+  car.wheels = [];
+  for (const x of [-1, 1]) for (const z of [-1.45, 1.45]) {
+    const arch = add(new THREE.TorusGeometry(.55, .085, 10, 24, Math.PI), body, x * 1.05, .46, z, car);
+    arch.rotation.y = Math.PI / 2;
+    const pivot = new THREE.Group(); pivot.position.set(x * 1.01, .47, z); car.add(pivot);
+    const w = new THREE.Group(); pivot.add(w);
+    const part = (geo, m, off) => { const p = add(geo, m, x * off, 0, 0, w); p.rotation.y = Math.PI / 2; return p; };
+    part(new THREE.TorusGeometry(.34, .135, 14, 32), rubber, 0).scale.z = 1.4;
+    add(new THREE.CylinderGeometry(.31, .31, .26, 24, 1, true), black, 0, 0, 0, w).rotation.z = Math.PI / 2;
+    add(new THREE.CylinderGeometry(.24, .24, .04, 24), mat(0x777d85, { metalness: .9, roughness: .45, envMap }), 0, 0, 0, w).rotation.z = Math.PI / 2;
+    part(new THREE.TorusGeometry(.3, .028, 8, 32), chrome, .15);
+    for (let k = 0; k < 10; k++) {
+      const a = k * Math.PI / 5;
+      add(new THREE.BoxGeometry(.05, .27, .05), chrome, x * .14, Math.cos(a) * .16, Math.sin(a) * .16, w).rotation.x = a;
+    }
+    add(new THREE.SphereGeometry(.07, 12, 8), chrome, x * .15, 0, 0, w);
+    add(new THREE.BoxGeometry(.06, .18, .12), mat(0xd01818), x * .07, .06, -.2, pivot);   // tormoz supporti
+    car.wheels.push({ pivot, w, front: z > 0 });
+  }
+  scene.add(car);
+  return car;
+}
+
+/* ---------- Poygachilar ---------- */
+const LAPS = 3;
+const cars = [
+  ['Siz', 0x1746c9], ['Aziz', 0xd11a1a], ['Bekzod', 0xf2b705],
+  ['Dilshod', 0xdfe6ee], ['Jasur', 0x14161a], ['Sardor', 0x129c6b]
+].map(([name, color], k) => {
+  const slot = k === 0 ? 5 : k - 1;                       // o'yinchi oxirgi o'rindan boshlaydi
+  const i = N - 5 - slot * 4, off = slot % 2 ? -3.5 : 3.5;
+  const c = { name, mesh: makeCar(color, [7, 11, 23, 44, 63, 88][k]), idx: i, total: i - N, off, speed: 0, max: rand(54, 62), done: 0 };
+  c.mesh.position.copy(at(i, off));
+  c.yaw = c.move = Math.atan2(T[i].x, T[i].z);
+  c.mesh.rotation.y = c.yaw;
+  return c;
+});
+const me = cars[0];
+
+function track(c) {
+  let best = 0, bd = Infinity;
+  const p = c.mesh.position;
+  for (let i = 0; i < N; i++) {
+    const d = (P[i].x - p.x) ** 2 + (P[i].z - p.z) ** 2;
+    if (d < bd) { bd = d; best = i; }
+  }
+  let step = best - c.idx;
+  if (step > N / 2) step -= N;
+  if (step < -N / 2) step += N;
+  c.total += step; c.idx = best;
+  return (p.x - P[best].x) * L[best].x + (p.z - P[best].z) * L[best].z;
+}
+
+/* ---------- Boshqaruv ---------- */
+const keys = {};
+let view = 0, paused = false, clock = -3.5, nitro = 100;
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'KeyC') view = (view + 1) % 3;
+  if (e.code === 'KeyP') paused = !paused;
+  if (e.code === 'KeyR') {
+    me.mesh.position.copy(P[me.idx]); me.speed = 0;
+    me.yaw = me.move = Math.atan2(T[me.idx].x, T[me.idx].z);
+  }
+  if (e.code === 'Enter' && me.done) location.reload();
+});
+addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k] = false));
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+const down = (...c) => c.some(k => keys[k]);
+
+/* ---------- Drift tutuni ---------- */
+const smoke = Array.from({ length: 60 }, () => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(.4, 8, 6), new THREE.MeshBasicMaterial({ color: 0xdddddd, transparent: true, opacity: 0, depthWrite: false }));
+  scene.add(m); return m;
+});
+let smokeI = 0;
+
+/* ---------- Fizika ---------- */
+function updatePlayer(dt) {
+  const gas = !me.done && down('KeyW', 'ArrowUp'), brake = down('KeyS', 'ArrowDown');
+  const steer = (down('KeyA', 'ArrowLeft') ? 1 : 0) - (down('KeyD', 'ArrowRight') ? 1 : 0);
+  const drift = down('Space');
+  const boost = gas && down('ShiftLeft', 'ShiftRight') && nitro > 0;
+
+  if (gas) me.speed += (boost ? 34 : 18) * (1 - me.speed / (boost ? 88 : 72)) * dt;
+  if (brake) me.speed -= (me.speed > 0 ? 38 : 10) * dt;
+  me.speed -= me.speed * (gas ? .03 : .2) * dt;
+  me.speed = Math.max(me.speed, -12);
+
+  const grip = Math.min(Math.abs(me.speed) / 12, 1) / (1 + Math.abs(me.speed) / 55);
+  me.yaw += steer * grip * (drift ? 2.5 : 1.7) * Math.sign(me.speed) * dt;
+  const diff = Math.atan2(Math.sin(me.yaw - me.move), Math.cos(me.yaw - me.move));
+  me.move += diff * Math.min((drift ? 2.2 : 9) * dt, 1);
+
+  me.mesh.position.x += Math.sin(me.move) * me.speed * dt;
+  me.mesh.position.z += Math.cos(me.move) * me.speed * dt;
+
+  const lat = track(me);
+  if (Math.abs(lat) > W / 2 + 1) me.speed -= me.speed * .6 * dt;     // yo'l chetida sekinlashish
+  if (Math.abs(lat) > LIMIT) {                                      // to'siqqa urilish
+    const push = (Math.abs(lat) - LIMIT) * Math.sign(lat);
+    me.mesh.position.addScaledVector(L[me.idx], -push);
+    me.speed *= 1 - 1.5 * dt;
+    const along = Math.atan2(T[me.idx].x, T[me.idx].z) + (Math.cos(me.yaw - Math.atan2(T[me.idx].x, T[me.idx].z)) < 0 ? Math.PI : 0);
+    me.yaw += Math.atan2(Math.sin(along - me.yaw), Math.cos(along - me.yaw)) * 4 * dt;
+    me.move = me.yaw;
+  }
+
+  const sliding = Math.abs(diff) > .12 && me.speed > 15;
+  nitro = THREE.MathUtils.clamp(nitro + (boost ? -28 : sliding ? 18 : 3) * dt, 0, 100);
+  if (sliding) {
+    const s = smoke[smokeI++ % smoke.length];
+    s.position.set(rand(-1, 1), .3, -1.8).applyMatrix4(me.mesh.matrixWorld);
+    s.scale.setScalar(1); s.material.opacity = .45;
+  }
+  me.mesh.rotation.y = me.yaw;
+  me.mesh.wheels.forEach(w => { if (w.front) w.pivot.rotation.y = steer * .35; });
+}
+
+function updateAI(c, dt) {
+  const ahead = (c.idx + 25) % N;
+  const bend = T[c.idx].angleTo(T[ahead]);
+  const target = c.done ? 20 : c.max * (1 - Math.min(bend * .45, .5));
+  c.speed += THREE.MathUtils.clamp(target - c.speed, -30 * dt, 13 * dt);
+  const goal = at((c.idx + 10) % N, c.off).sub(c.mesh.position);
+  const yaw = Math.atan2(goal.x, goal.z);
+  c.yaw += Math.atan2(Math.sin(yaw - c.yaw), Math.cos(yaw - c.yaw)) * Math.min(5 * dt, 1);
+  c.mesh.position.x += Math.sin(c.yaw) * c.speed * dt;
+  c.mesh.position.z += Math.cos(c.yaw) * c.speed * dt;
+  c.mesh.rotation.y = c.yaw;
+  track(c);
+}
+
+function collide() {
+  for (let a = 0; a < cars.length; a++) for (let b = a + 1; b < cars.length; b++) {
+    const d = cars[b].mesh.position.clone().sub(cars[a].mesh.position);
+    const len = d.length();
+    if (len > 3 || len === 0) continue;
+    d.multiplyScalar((3 - len) / len / 2);
+    cars[a].mesh.position.sub(d); cars[b].mesh.position.add(d);
+    cars[a].speed *= .995; cars[b].speed *= .995;
+  }
+}
+
+/* ---------- Interfeys ---------- */
+const dash = $('dash').getContext('2d'), map = $('map').getContext('2d');
+const fmt = t => `${t / 60 | 0}:${(t % 60).toFixed(3).padStart(6, '0')}`;
+
+function gauge(x, value, max, label) {
+  const g = dash, a0 = Math.PI * .75, span = Math.PI * 1.5;
+  g.beginPath(); g.arc(x, 90, 72, 0, 7); g.fillStyle = 'rgba(8,10,14,.7)'; g.fill();
+  g.lineWidth = 2; g.strokeStyle = '#ddd'; g.beginPath(); g.arc(x, 90, 66, a0, a0 + span); g.stroke();
+  g.font = '11px Arial'; g.fillStyle = '#fff';
+  for (let i = 0; i <= 8; i++) {
+    const a = a0 + span * i / 8;
+    g.fillText(Math.round(max * i / 8), x + Math.cos(a) * 52, 90 + Math.sin(a) * 52);
+  }
+  const a = a0 + span * Math.min(value / max, 1);
+  g.strokeStyle = '#ff3b30'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(x, 90); g.lineTo(x + Math.cos(a) * 62, 90 + Math.sin(a) * 62); g.stroke();
+  g.fillText(label, x, 135);
+}
+
+function drawHUD() {
+  const kmh = Math.abs(me.speed) * 3.6;
+  const gear = me.speed < -1 ? 'R' : Math.min(6, 1 + (kmh / 50 | 0));
+  const rpm = Math.min(8, 1 + (kmh % 50) / 50 * 5 + (gear > 1 ? 1.5 : 0));
+  dash.clearRect(0, 0, 520, 170);
+  dash.textAlign = 'center'; dash.textBaseline = 'middle';
+  gauge(80, kmh, 320, 'km/soat');
+  gauge(440, kmh < 2 ? 1 : rpm, 8, 'x1000 rpm');
+  dash.fillStyle = 'rgba(8,10,14,.7)'; dash.fillRect(180, 55, 160, 100);
+  dash.fillStyle = '#fff';
+  dash.font = 'bold 34px Arial'; dash.fillText(Math.round(kmh), 230, 85);
+  dash.font = 'bold 44px Arial'; dash.fillText(gear, 308, 85);
+  dash.font = '11px Arial'; dash.fillText(`NITRO ${nitro | 0}%`, 260, 122);
+  dash.fillStyle = '#333'; dash.fillRect(194, 134, 132, 8);
+  dash.fillStyle = '#29b6ff'; dash.fillRect(194, 134, 1.32 * nitro, 8);
+
+  const mx = p => 150 - (p.x + 5) * .5, mz = p => 82 - (p.z + 15) * .3;
+  map.clearRect(0, 0, 170, 150);
+  map.beginPath(); P.forEach(p => map.lineTo(mx(p), mz(p))); map.closePath();
+  map.strokeStyle = '#fff'; map.lineWidth = 3; map.stroke();
+  [...cars].reverse().forEach(c => {
+    map.fillStyle = c === me ? '#ff3b30' : '#ffd60a';
+    map.beginPath(); map.arc(mx(c.mesh.position), mz(c.mesh.position), c === me ? 5 : 3, 0, 7); map.fill();
+  });
+
+  const order = [...cars].sort((a, b) => (a.done && b.done) ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.total - a.total);
+  const place = order.indexOf(me) + 1;
+  $('pos').textContent = `${place}/${cars.length}`;
+  $('lap').textContent = `${THREE.MathUtils.clamp(Math.floor(me.total / N) + 1, 1, LAPS)}/${LAPS}`;
+  $('board').innerHTML = order.map((c, i) => `<div class="${c === me ? 'me' : ''}">${i + 1}. ${c.name}</div>`).join('');
+  $('time').textContent = fmt(me.done || Math.max(clock, 0));
+  $('msg').innerHTML = paused ? 'PAUZA'
+    : me.done ? `MARRA! ${place}-o'rin<div style="font-size:24px">Enter: qayta o'ynash</div>`
+    : clock < 0 ? Math.min(3, Math.ceil(-clock)) : clock < 1 ? 'OLG\'A!' : '';
+}
+
+/* ---------- Asosiy sikl ---------- */
+const camPos = new THREE.Vector3(), look = new THREE.Vector3();
+let last = performance.now(), first = true;
+renderer.setAnimationLoop(now => {
+  const dt = Math.min((now - last) / 1000, .05); last = now;
+  if (!paused) {
+    clock += dt;
+    if (clock >= 0) {
+      updatePlayer(dt);
+      cars.slice(1).forEach(c => updateAI(c, dt));
+      collide();
+      cars.forEach(c => {
+        c.mesh.wheels.forEach(w => w.w.rotation.x += c.speed * dt / .48);
+        if (!c.done && c.total >= N * LAPS) c.done = clock;
+      });
+    }
+    smoke.forEach(s => { s.material.opacity = Math.max(0, s.material.opacity - dt * .7); s.scale.addScalar(dt * 2.5); s.position.y += dt; });
+  }
+
+  const f = new THREE.Vector3(Math.sin(me.move), 0, Math.cos(me.move));
+  const [back, high] = [[8.5, 3], [13, 5.5], [-.6, 1.55]][view];
+  const want = me.mesh.position.clone().addScaledVector(f, -back).setY(high);
+  if (first || view === 2) camPos.copy(want); else camPos.lerp(want, 1 - Math.exp(-9 * dt));
+  first = false;
+  camera.position.copy(camPos);
+  look.copy(me.mesh.position).addScaledVector(f, 8).setY(1.2);
+  camera.lookAt(look);
+  camera.fov = 58 + Math.max(me.speed, 0) * .25;
+  camera.updateProjectionMatrix();
+
+  sky.position.copy(camera.position);
+  sun.position.copy(me.mesh.position).add(new THREE.Vector3(50, 80, 30));
+  sun.target.position.copy(me.mesh.position);
+  drawHUD();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
