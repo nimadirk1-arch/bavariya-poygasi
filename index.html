@@ -86,6 +86,13 @@
     body.touch #time{left:10px;top:60px;transform:none}
   }
   @media(max-width:900px){#board,#help{display:none}}
+  #bio{display:flex;align-items:center;gap:12px;margin-top:18px}
+  #bio button{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,14,22,.6);color:#fff;font-size:20px;cursor:pointer;flex:none}
+  #bio .biot{flex:1;text-align:center}
+  #bio b{display:block;font-size:17px;margin:2px 0}
+  #bio small{display:block;opacity:.65;font-size:11px;letter-spacing:.15em}
+  #bioDesc{letter-spacing:.02em!important;text-transform:none!important;font-size:12px!important}
+  @media(max-aspect-ratio:6/5){#bio{margin-top:8px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -111,6 +118,7 @@
     <div class="bar"><span>Tezlanish</span><i><b id="b1"></b></i></div>
     <div class="bar"><span>Boshqaruv</span><i><b id="b2"></b></i></div>
     <div id="swatches"></div>
+    <div id="bio"><button id="bioP">‹</button><div class="biot"><small>MUHIT</small><b id="bioName"></b><small id="bioDesc"></small></div><button id="bioX">›</button></div>
   </div>
   <button id="prev" class="arrow">‹</button><button id="next" class="arrow">›</button>
   <button id="go">POYGANI BOSHLASH ▸</button>
@@ -143,31 +151,42 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xaec4d8, 220, 1400);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 2000);
 
+const skyU = {
+  uTop: { value: new THREE.Vector3(.08, .24, .55) }, uBot: { value: new THREE.Vector3(.55, .68, .8) },
+  uCloud: { value: new THREE.Vector3(.97, .97, .97) }, uSun: { value: new THREE.Vector3(1, .82, .55) },
+  uCover: { value: .5 }, uSunI: { value: 1 }
+};
 const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false,
+  side: THREE.BackSide, depthWrite: false, uniforms: skyU,
   vertexShader: 'varying vec3 p; void main(){p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `varying vec3 p;
+  fragmentShader: `uniform vec3 uTop; uniform vec3 uBot; uniform vec3 uCloud; uniform vec3 uSun;
+    uniform float uCover; uniform float uSunI; varying vec3 p;
     float h(vec2 v){v=fract(v*vec2(123.34,456.21));v+=dot(v,v+45.32);return fract(v.x*v.y);}
     float n(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);
       return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
     void main(){vec3 d=normalize(p);
-      vec3 c=mix(vec3(.55,.68,.8),vec3(.08,.24,.55),pow(max(d.y,0.),.55));
+      vec3 c=mix(uBot,uTop,pow(max(d.y,0.),.55));
       vec2 u=d.xz/(d.y+.15)*2.;
-      float k=0.,a=.5;vec2 q=u;for(int i=0;i<6;i++){k+=a*n(q);q=q*2.13+17.;a*=.5;}
-      c=mix(c,mix(vec3(.72,.77,.85),vec3(.97),smoothstep(.55,.85,k)),smoothstep(.48,.78,k)*smoothstep(.02,.22,d.y));
+      float k=0.,a=.5; vec2 q=u;
+      for(int i=0;i<6;i++){k+=a*n(q);q=q*2.13+17.;a*=.5;}
+      float cl=smoothstep(uCover,uCover+.3,k)*smoothstep(.02,.22,d.y);
+      c=mix(c,mix(uCloud*.85,uCloud,smoothstep(.55,.85,k)),cl*.85);
       vec3 sd=normalize(vec3(50.,80.,30.)); float sn=max(dot(d,sd),0.);
-      c+=vec3(1.,.82,.55)*(pow(sn,900.)*14.+pow(sn,14.)*.22);
+      c+=uSun*(pow(sn,900.)*14.*uSunI+pow(sn,14.)*.22*uSunI);
       gl_FragColor=vec4(c,1.);}`
 }));
 sky.renderOrder = -1;
 scene.add(sky);
+const envG = new THREE.Group();          // muhitga bog'liq o'simliklar va tog'lar shu yerda
+scene.add(envG);
 
 // Mashina bo'yog'ida osmon aks etishi uchun muhit xaritasi
 const envScene = new THREE.Scene();
 envScene.add(sky.clone());
 const envMap = new THREE.PMREMGenerator(renderer).fromScene(envScene, 0, 1, 1000).texture;
 
-scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x40502a, 1.1));
+const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x40502a, 1.1);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffefd6, 2.9);
 sun.castShadow = true;
 sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
@@ -202,9 +221,7 @@ function add(geo, material, x = 0, y = 0, z = 0, parent = scene) {
   return m;
 }
 
-const groundTex = noiseTexture([72, 105, 42], 22, 250, 250);
-const ground = add(new THREE.PlaneGeometry(2000, 2000), mat(0xffffff, { map: groundTex, bumpMap: groundTex, bumpScale: .8 }), 0, -0.05, 0);
-ground.rotation.x = -Math.PI / 2;
+let groundMesh = null;   // yer pastdan (applyBiome) quriladi
 
 /* ---------- Trassa ---------- */
 const N = 800, W = 16, LIMIT = W / 2 + 5.5;
@@ -215,6 +232,14 @@ const P = curve.getSpacedPoints(N).slice(0, N);
 const T = P.map((_, i) => P[(i + 1) % N].clone().sub(P[(i - 1 + N) % N]).normalize());
 const L = T.map(t => new THREE.Vector3(t.z, 0, -t.x));   // chap tomon
 const STEP = curve.getLength() / N;
+// Trassagacha bo'lgan masofa maydoni (8 m katakchalar): qiyaliklar yo'lni tekis qoldiradi
+const FLD = { o: -600, c: 8, n: 150, d: new Float32Array(150 * 150) };
+for (let j = 0; j < FLD.n; j++) for (let i = 0; i < FLD.n; i++) {
+  const x = FLD.o + (i + .5) * FLD.c, z = FLD.o + (j + .5) * FLD.c;
+  let best = 1e9;
+  for (const q of P) { const dx = q.x - x, dz = q.z - z, d = dx * dx + dz * dz; if (d < best) best = d; }
+  FLD.d[j * FLD.n + i] = Math.sqrt(best);
+}
 const at = (i, off, y = 0) => P[i].clone().addScaledVector(L[i], off).setY(y);
 
 function ribbon(o1, o2, y1, y2, material, colorFn) {
@@ -239,7 +264,8 @@ function ribbon(o1, o2, y1, y2, material, colorFn) {
 }
 
 const roadTex = noiseTexture([68, 69, 73], 20, 3, 6);
-ribbon(W/2, -W/2, .02, .02, mat(0xffffff, { map: roadTex, bumpMap: roadTex, bumpScale: 1.4, roughness: .82 }));
+const roadMat = mat(0xffffff, { map: roadTex, bumpMap: roadTex, bumpScale: 1.4, roughness: .82 });
+ribbon(W/2, -W/2, .02, .02, roadMat);
 ribbon(3, 1.2, .028, .028, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .16, depthWrite: false }));
 ribbon(-1.2, -3, .028, .028, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .16, depthWrite: false }));
 const paint = mat(0xe8e8e8);
@@ -330,12 +356,12 @@ function plant(geo, map, spots, shadow) {
   const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ map, alphaTest: .4 }), spots.length);
   const tint = new THREE.Color();
   spots.forEach(([x, z, sc], i) => {
-    dummy.position.set(x, 0, z); dummy.scale.setScalar(sc); dummy.rotation.y = rand(0, 7); dummy.updateMatrix();
+    dummy.position.set(x, heightAt(x, z), z); dummy.scale.setScalar(sc); dummy.rotation.y = rand(0, 7); dummy.updateMatrix();
     m.setMatrixAt(i, dummy.matrix);
     m.setColorAt(i, tint.setScalar(rand(.75, 1.15)));
   });
   m.castShadow = shadow;
-  scene.add(m);
+  envG.add(m);
 }
 function forest(count, minDist) {
   const list = [];
@@ -345,40 +371,6 @@ function forest(count, minDist) {
   }
   return list;
 }
-plant(crossGeometry(7.5, 14), spruceTex, forest(IS_TOUCH ? 1100 : 2300, 27), true);
-plant(crossGeometry(9, 12), oakTex, forest(IS_TOUCH ? 220 : 450, 24), true);
-
-const tufts = [];
-for (let i = 0; i < (IS_TOUCH ? 3500 : 9000); i++) {
-  const j = Math.random() * N | 0, p = at(j, (Math.random() < .5 ? -1 : 1) * rand(LIMIT + 1.8, LIMIT + 14));
-  if (clear(p.x, p.z, LIMIT + 1.5)) tufts.push([p.x, p.z, rand(.6, 1.5)]);
-}
-plant(crossGeometry(1.6, .7), grassTex, tufts, false);
-
-// Uzluksiz tog' tizmasi: o'rmon, qoya va qor
-{
-  const A = 360, R = 14, pos = [], col = [], idx = [], c = new THREE.Color();
-  const wave = (a, r) => Math.sin(a * 5 + r) * .5 + Math.sin(a * 11 - r * .7) * .28 +
-    Math.sin(a * 29 + r * 1.9) * .14 + Math.sin(a * 67 - r * 1.3) * .08;
-  for (let j = 0; j <= R; j++) for (let i = 0; i <= A; i++) {
-    const a = i / A * Math.PI * 2, t = j / R, r = 540 + t * 260;
-    const h = Math.max(0, Math.sin(t * Math.PI)) * (85 + 75 * wave(a, t * 5)) + rand(-3, 3) * Math.sin(t * Math.PI);
-    pos.push(100 + Math.cos(a) * r, h - 2, Math.sin(a) * r);
-    c.set(h > 112 ? 0xe9eef5 : h > 62 ? 0x6d6a66 : 0x2f4a30).offsetHSL(0, 0, rand(-.025, .025));
-    col.push(c.r, c.g, c.b);
-  }
-  for (let j = 0; j < R; j++) for (let i = 0; i < A; i++) {
-    const a = j * (A + 1) + i, b = a + 1, d = a + A + 1;
-    idx.push(a, b, d, b, d + 1, d);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  scene.add(new THREE.Mesh(g, mat(0xffffff, { vertexColors: true, flatShading: true })));
-}
-
 // Reklama taxtalari (o'ylab topilgan nomlar)
 const ads = [['TURBO UZ', '#c8102e'], ['SAMARQAND GP', '#0b3d91'], ['NITRO+', '#111111'], ['BAVARIYA', '#00806a']]
   .map(([text, bg]) => new THREE.MeshStandardMaterial({ map: drawTexture(512, 72, g => {
@@ -482,68 +474,99 @@ function label(text, w, h, bg, fg) {
   return new THREE.MeshStandardMaterial({ map: t, roughness: .5 });
 }
 function makeGT(color, number) {
+  // Murakkab shaklli sport sedan: mushakdor kuzov, to'lqinsimon yon chiziq, havo kanallari, batafsil old va orqa
   const car = new THREE.Group();
-  car.wheelR = .48;
-  const body = new THREE.MeshPhysicalMaterial({ color, metalness: .6, roughness: .28, clearcoat: 1, clearcoatRoughness: .04, envMap, envMapIntensity: 1.3 });
-  car.bodyMat = body;
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0b141d, metalness: .9, roughness: .03, envMap, envMapIntensity: 1.6 });
-  const black = mat(0x0c0c0e, { roughness: .55 });
-  const rubber = mat(0x101012, { roughness: .95 });
-  const chrome = mat(0xc9ced6, { metalness: 1, roughness: .18, envMap });
-  const tail = mat(0x660000, { emissive: 0xff1420, emissiveIntensity: 1.3 });
-  car.tailMat = tail;
-  const head = mat(0xffffff, { emissive: 0xfff4d0, emissiveIntensity: 1.2 });
-  const box = (w, h, d, m, x, y, z) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, car);
+  car.wheelR = .36;
+  const m = carMats(color);
+  const { body, glass, black, carbon, chrome, tail, head, rubber, accent } = m;
+  car.bodyMat = body; car.tailMat = tail;
+  const box = (w, h, d, mt, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const b = add(new THREE.BoxGeometry(w, h, d), mt, x, y, z, car); b.rotation.set(rx, ry, rz); return b;
+  };
+  const cyl = (r1, r2, h, mt, x, y, z, rx = 0, rz = 0, sc = null) => {
+    const c = add(new THREE.CylinderGeometry(r1, r2, h, 20), mt, x, y, z, car);
+    c.rotation.set(rx, 0, rz); if (sc) c.scale.set(...sc); return c;
+  };
 
-  loft([[-2.36,.84,.5,.98],[-2.15,.98,.38,1.07],[-1.45,1.07,.34,1.09],[-.6,.94,.34,1.02],
-        [.45,.93,.34,.99],[1.45,1.05,.34,.91],[2.05,.95,.34,.76],[2.42,.68,.37,.6]], body, car);
-  loft([[-1.65,.6,.92,1.06],[-1,.72,.92,1.35],[-.35,.76,.92,1.49],[.2,.73,.92,1.45],[1.2,.62,.88,1.0]], glass, car, 2.6);
-  loft([[-.95,.56,1.31,1.4],[-.4,.64,1.4,1.52],[.25,.57,1.36,1.48]], body, car, 2.6);
+  // Kuzov: 13 kesim, [z, yarim-en, past, tepa] - orqadan oldga
+  loft([[-2.5,.5,.42,.78],[-2.4,.82,.36,.9],[-2.1,.98,.32,.94],[-1.6,.99,.3,.98],[-1.0,.97,.3,1.0],
+        [-.3,.98,.3,1.03],[.4,.97,.3,1.01],[1.0,.96,.3,.98],[1.5,.95,.3,.95],[1.9,.92,.3,.9],
+        [2.2,.84,.32,.8],[2.38,.66,.34,.66],[2.46,.42,.36,.5]], body, car, 3.2);
+  // Oyna va tom
+  loft([[-1.9,.72,.98,1.02],[-1.3,.8,.98,1.32],[-.6,.84,.98,1.46],[.2,.83,.98,1.44],[.8,.8,.98,1.3],[1.1,.72,.98,1.12]], glass, car, 2.6);
+  loft([[-1.4,.8,1.36,1.4],[-.6,.84,1.42,1.48],[.2,.83,1.4,1.46],[.7,.8,1.36,1.38]], body, car, 2.6);
+  // Qora C-ustun (oyna va kuzov orasidagi chiziq)
+  for (const s of [-1, 1]) box(.05, .34, .07, black, s * .84, 1.12, -1.3, 0, 0, -.3);
 
-  // Spoyler, bamper, diffuzor
-  box(2.1, .06, .42, black, 0, 1.4, -2.15);
-  for (const x of [-1.07, 1.07]) box(.05, .26, .52, body, x, 1.38, -2.15);
-  for (const x of [-.55, .55]) box(.06, .36, .14, black, x, 1.21, -2.08);
-  box(1.75, .24, .3, black, 0, .47, -2.28);
-  for (let x = -.45; x <= .46; x += .22) box(.03, .2, .32, rubber, x, .38, -2.36);
-  box(2.0, .07, .5, black, 0, .34, 2.2);
-  box(1.0, .2, .1, black, 0, .5, 2.4);
-  for (const x of [-.97, .97]) box(.12, .16, 1.9, black, x, .4, 0);
-
-  // Orqa chiroqlar, raqam, chiqarish quvurlari
-  box(1.5, .035, .05, tail, 0, .85, -2.38);
-  add(new THREE.PlaneGeometry(.62, .17), label('01 UZ ' + number, 256, 70, '#f4f4f4', '#111'), 0, .68, -2.375, car).rotation.y = Math.PI;
-  for (const side of [-1, 1]) {
-    add(new THREE.CapsuleGeometry(.055, .34, 4, 10), tail, side * .56, .85, -2.37, car).rotation.z = Math.PI / 2 + side * .08;
-    add(new THREE.TorusGeometry(.1, .025, 8, 18), chrome, side * .55, .47, -2.45, car);
-    add(new THREE.CircleGeometry(.09, 18), rubber, side * .55, .47, -2.44, car).rotation.y = Math.PI;
-    add(new THREE.CapsuleGeometry(.06, .26, 4, 10), head, side * .56, .69, 2.3, car).rotation.z = Math.PI / 2 - side * .25;
-    box(.3, .04, .08, black, side * .9, 1.08, .78);
-    add(new THREE.SphereGeometry(.13, 14, 10), body, side * 1.08, 1.12, .76, car).scale.set(1.2, .75, .9);
-    const plate = add(new THREE.CircleGeometry(.27, 24), label(String(number), 128, 128, '#fff', '#111'), side * 1.005, .74, -.2, car);
-    plate.rotation.y = side * Math.PI / 2;
-  }
-
-  // G'ildiraklar va arkalar
-  car.wheels = [];
-  for (const x of [-1, 1]) for (const z of [-1.45, 1.45]) {
-    const arch = add(new THREE.TorusGeometry(.55, .085, 10, 24, Math.PI), body, x * 1.05, .46, z, car);
-    arch.rotation.y = Math.PI / 2;
-    const pivot = new THREE.Group(); pivot.position.set(x * 1.01, .47, z); car.add(pivot);
-    const w = new THREE.Group(); pivot.add(w);
-    const part = (geo, m, off) => { const p = add(geo, m, x * off, 0, 0, w); p.rotation.y = Math.PI / 2; return p; };
-    part(new THREE.TorusGeometry(.34, .135, 14, 32), rubber, 0).scale.z = 1.4;
-    add(new THREE.CylinderGeometry(.31, .31, .26, 24, 1, true), black, 0, 0, 0, w).rotation.z = Math.PI / 2;
-    add(new THREE.CylinderGeometry(.24, .24, .04, 24), mat(0x777d85, { metalness: .9, roughness: .45, envMap }), 0, 0, 0, w).rotation.z = Math.PI / 2;
-    part(new THREE.TorusGeometry(.3, .028, 8, 32), chrome, .15);
-    for (let k = 0; k < 10; k++) {
-      const a = k * Math.PI / 5;
-      add(new THREE.BoxGeometry(.05, .27, .05), chrome, x * .14, Math.cos(a) * .16, Math.sin(a) * .16, w).rotation.x = a;
+  for (const s of [-1, 1]) {
+    // Old chiroq uyasi va linzalar
+    cyl(.1, .1, .1, black, s * .56, .8, 2.3, Math.PI / 2, 0);
+    cyl(.085, .085, .02, head, s * .56, .8, 2.36, Math.PI / 2, 0);
+    box(.42, .03, .04, head, s * .58, .9, 2.32);                        // DRL chizig'i
+    box(.3, .02, .05, accent, s * .5, .7, 2.35);
+    cyl(.05, .05, .04, head, s * .72, .42, 2.31, Math.PI / 2, 0);       // tuman chiroqlari
+    // Orqa chiroq: oval lenza
+    cyl(.09, .09, .3, tail, s * .58, .9, -2.45, Math.PI / 2, 0, [1, 1, .5]);
+    box(.4, .03, .04, tail, s * .58, .9, -2.46);
+    // Ko'zgu: oyoqcha va qobiq
+    box(.1, .06, .1, black, s * .98, 1.02, .3, 0, 0, s * .2);
+    box(.22, .14, .14, body, s * 1.0, 1.12, .3, 0, 0, s * .05);
+    box(.02, .02, .18, chrome, s * 1.0, 1.1, .3);
+    // Yon havo kanallari (g'ildirak orqasida)
+    for (let k = 0; k < 4; k++) box(.03, .02, .16, black, s * .985, .8 + k * .04, .85 - k * .02, 0, 0, s * .4);
+    // Eshik dastalari va chiziqlar
+    box(.14, .03, .03, chrome, s * .935, .96, -.55);
+    box(.14, .03, .03, chrome, s * .935, .96, .4);
+    box(.01, .45, .01, black, s * .935, .66, -.2);
+    box(.01, .45, .01, black, s * .935, .66, -1.5);
+    // Yon chiziq (relyef)
+    box(.02, .05, 3.6, black, s * .99, .64, -.1);
+    box(.02, .03, 3.2, accent, s * 1.0, .72, -.2);
+    // Tom reylingi
+    box(.03, .03, 1.7, chrome, s * .62, 1.5, -.2);
+    // Old g'ildirak qanotlari (torus yoylari)
+    for (const z of [1.5, -1.5]) {
+      const arch = add(new THREE.TorusGeometry(.44, .05, 10, 26, Math.PI), body, s * 1.0, .36, z, car);
+      arch.rotation.y = Math.PI / 2;
+      const liner = add(new THREE.TorusGeometry(.41, .02, 8, 26, Math.PI), black, s * .99, .36, z, car);
+      liner.rotation.y = Math.PI / 2;
     }
-    add(new THREE.SphereGeometry(.07, 12, 8), chrome, x * .15, 0, 0, w);
-    add(new THREE.BoxGeometry(.06, .18, .12), mat(0xd01818), x * .07, .06, -.2, pivot);   // tormoz supporti
-    car.wheels.push({ pivot, w, front: z > 0 });
   }
+  // Katta panjara: ikki qavat, xrom ramka
+  box(1.1, .26, .06, black, 0, .6, 2.4);
+  box(1.14, .03, .08, chrome, 0, .74, 2.42);
+  box(.9, .03, .06, chrome, 0, .48, 2.42);
+  for (let k = 0; k < 6; k++) box(.02, .22, .05, chrome, -.45 + k * .18, .6, 2.43);
+  box(1.4, .18, .18, black, 0, .36, 2.4);                               // pastki havo kiraveri
+  box(.6, .04, .08, carbon, 0, .26, 2.44);                              // bamper lablari
+  // Kapot: havo ventilyatsiya tirqishlari
+  for (let k = 0; k < 3; k++) box(.36, .02, .06, black, 0, 1.0, .9 + k * .16);
+  // Tomdagi antenna
+  cyl(.008, .008, .25, chrome, .3, 1.7, -.6);
+  // Old oyna tepasidagi qora qism va tomning qoplamasi
+  // Bagaj: ikki qanotli to'g'ri qirrali
+  box(1.7, .04, .25, black, 0, 1.0, -2.25, -.12);
+  box(.08, .3, .08, black, -.6, .9, -2.2);
+  box(.08, .3, .08, black, .6, .9, -2.2);
+  box(1.6, .05, .08, carbon, 0, 1.14, -2.32);
+  // Orqa diffuzor: qovurg'alar va ikki quvur
+  box(1.6, .14, .26, carbon, 0, .2, -2.46);
+  for (let k = 0; k < 6; k++) box(.03, .18, .3, carbon, -.7 + k * .28, .2, -2.48);
+  for (const s of [-1, 1]) cyl(.07, .07, .12, chrome, s * .42, .3, -2.52, Math.PI / 2, 0, [1.3, 1, 1]);
+  box(.34, .03, .18, tail, 0, .06, -2.46);
+  // Yon yubka, bo'sag'a plastinkalari
+  for (const s of [-1, 1]) {
+    box(.06, .16, 3.1, black, s * .96, .3, -.05);
+    box(.1, .02, .34, carbon, s * .97, .42, 1.05);
+    box(.1, .02, .34, carbon, s * .97, .42, -1.05);
+  }
+  // Raqam lo'l
+  add(new THREE.PlaneGeometry(.5, .14), label('01 UZ ' + number, 256, 66, '#f4f4f4', '#111'), 0, .62, -2.52, car).rotation.y = Math.PI;
+
+  // G'ildiraklar: 5 spitsali disk, tormoz diski va kaliper
+  car.wheels = [];
+  for (const s of [-1, 1]) for (const z of [1.5, -1.5])
+    addWheel(car, m, s, z, { R: .36, Wd: .27, rimR: .25, tx: .93, spokes: 5, rim: chrome });
   scene.add(car);
   return car;
 }
@@ -553,7 +576,7 @@ const TYPES = {
   hyper:   { name: 'Shamol X1',    desc: "Gullwing eshikli gipermobil", top: 78, acc: 21, grip: .9,   stats: [.95, .8, .6],  color: '#6a1b9a' },
   mono:    { name: 'Chaqmoq M1',   desc: "Ochiq g'ildirakli yengil poygachi", top: 70, acc: 25, grip: 1.25, stats: [.75, .95, 1],  color: '#17181c' },
   concept: { name: 'Kelajak 100',  desc: "Kelajak konsepti, elektr yurish", top: 68, acc: 22, grip: 1.1,  stats: [.7, .85, .9],  color: '#c79a82' },
-  gt:      { name: 'Bavariya GT',  desc: "Muvozanatli sport kupe", top: 72, acc: 18, grip: 1,    stats: [.7, .65, .8],  color: '#1746c9' }
+  gt:      { name: 'Sport Sedan',  desc: "Qora-kulrang sport sedan, muvozanatli", top: 72, acc: 18, grip: 1,    stats: [.7, .65, .8],  color: '#262a31' }
 };
 const TYPE_ORDER = ['hyper', 'mono', 'concept', 'gt'];
 
@@ -809,12 +832,307 @@ function makeCar(type, color, number) {
     const m = carMats(new THREE.Color(color));
     car.bodyMat = m.body; car.tailMat = m.tail;
     ({ hyper: buildHyper, mono: buildMono, concept: buildConcept })[type](car, m, number);
+    detailCar(car, color, type);
     scene.add(car);
   }
   car.rotation.order = 'YXZ';
   car.type = type;
   carShadow(car, 3.3, type === 'gt' ? 5.6 : 5.8);
   return car;
+}
+
+/* ---------- 9 ta muhit (biome) ---------- */
+const hexV = h => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
+const BIOMES = [
+  { name: "Qor cho'qqisi", desc: "Qor qoplagan tog' yonbag'ri, baland qarag'aylar",
+    sky: ['#3f72ad', '#dfeaf4', '#ffffff'], cover: .55, sunC: '#fff3dc', sunI: 1, sunDir: 2.6,
+    hemi: ['#dbe9f7', '#8fa3b5', 1.25], fog: '#d6e3ee', fogN: 180, fogF: 1200, exposure: 1.05,
+    ground: { base: [226, 232, 240], spread: 12, bump: .5 }, road: '#4a4e55',
+    amp: 40, f: [.0055, .0045, .0105, .0075, .016], trees: [['snowspruce', 1900, 27]],
+    rocks: [120, '#7d858f'], cacti: 0, tuft: ['snowgrass', 0], mount: ['#3e5a48', '#6f7784', '#f5f8fb'] },
+  { name: "Cho'l dyunalari", desc: "Qumli dyunalar, kaktuslar va qurigan daraxtlar",
+    sky: ['#3c78c2', '#f3d9a4', '#ffffff'], cover: 2, sunC: '#fff0c4', sunI: 1.3, sunDir: 3.2,
+    hemi: ['#ffe6bf', '#b89a70', 1.05], fog: '#e9cf9c', fogN: 220, fogF: 1300, exposure: 1.1,
+    ground: { base: [206, 172, 116], spread: 16, bump: 1.2 }, road: '#5a5450',
+    amp: 14, f: [.012, .009, .02, .015, .03], trees: [['dead', 60, 30]],
+    rocks: [140, '#b38a62'], cacti: 260, tuft: ['drygrass', 900], mount: ['#a3875d', '#c49a6c', '#e7c9a0'] },
+  { name: "Qarag'ayzor", desc: "Klassik tog' o'rmoni",
+    sky: ['#4a86c2', '#b9d3e8', '#ffffff'], cover: .5, sunC: '#ffefd6', sunI: 1, sunDir: 2.9,
+    hemi: ['#cfe3ff', '#40502a', 1.1], fog: '#aec4d8', fogN: 220, fogF: 1400, exposure: 1.05,
+    ground: { base: [72, 105, 42], spread: 22, bump: .8 }, road: '#38393d',
+    amp: 0, f: [0, 0, 0, 0, 0], trees: [['spruce', 2300, 27], ['oak', 450, 24]],
+    rocks: [0, ''], cacti: 0, tuft: ['grass', 9000], mount: ['#2f4a30', '#6d6a66', '#e9eef5'] },
+  { name: "Tropik o'rmon", desc: "Palmalar va zich yashil o'simliklar, nam havo",
+    sky: ['#3a9bd6', '#c9ecf5', '#ffffff'], cover: .45, sunC: '#fff5d0', sunI: 1.1, sunDir: 3,
+    hemi: ['#d4f5e0', '#2d5a2a', 1.15], fog: '#b8d9cf', fogN: 160, fogF: 1000, exposure: 1.1,
+    ground: { base: [46, 92, 40], spread: 18, bump: .9 }, road: '#3a3d3a',
+    amp: 6, f: [.01, .007, .018, .012, .03], trees: [['palm', 380, 26], ['jungle', 1000, 24]],
+    rocks: [60, '#4f5a3f'], cacti: 0, tuft: ['grass', 9000], mount: ['#1f4a2c', '#3a5a3a', '#6a7a58'] },
+  { name: "Savanna", desc: "Keng dashtlar, akatsiyalar va oltin o'tloq",
+    sky: ['#5a9ddb', '#f5e2b0', '#ffffff'], cover: .42, sunC: '#ffe9b0', sunI: 1.25, sunDir: 3.1,
+    hemi: ['#fff0cc', '#8a7a4a', 1.1], fog: '#eedca8', fogN: 240, fogF: 1400, exposure: 1.1,
+    ground: { base: [158, 142, 74], spread: 16, bump: .9 }, road: '#4d4a44',
+    amp: 5, f: [.006, .005, .012, .009, .02], trees: [['acacia', 260, 26]],
+    rocks: [40, '#8f7b5e'], cacti: 0, tuft: ['drygrass', 7000], mount: ['#7d7a4a', '#9a8a5a', '#c9b98a'] },
+  { name: "Kuzgi o'rmon", desc: "Sariq-qizil barglar, qurg'oqchil o'tloq",
+    sky: ['#6aa6d4', '#e9d9b8', '#ffffff'], cover: .5, sunC: '#ffd9a0', sunI: .95, sunDir: 2.7,
+    hemi: ['#ffe2c0', '#5a4a2a', 1.05], fog: '#d9c6a2', fogN: 180, fogF: 1200, exposure: 1.05,
+    ground: { base: [120, 96, 50], spread: 20, bump: .9 }, road: '#3b3a36',
+    amp: 4, f: [.008, .006, .015, .011, .022], trees: [['autumn', 1600, 26], ['spruce', 300, 27]],
+    rocks: [30, '#6b5a48'], cacti: 0, tuft: ['drygrass', 6000], mount: ['#5a4a2c', '#8b6b44', '#d8c7a0'] },
+  { name: "Qutb tundrasi", desc: "Qor va muz, sovuq yorug'lik",
+    sky: ['#7fa3c4', '#d4e4f0', '#ffffff'], cover: .7, sunC: '#eef5ff', sunI: .75, sunDir: 1.8,
+    hemi: ['#cfe0ff', '#6f8294', 1.0], fog: '#cfdce8', fogN: 120, fogF: 900, exposure: 1.0,
+    ground: { base: [200, 210, 220], spread: 14, bump: .6 }, road: '#50545a',
+    amp: 2, f: [.01, .008, .02, .015, .03], trees: [['birch', 150, 26]],
+    rocks: [80, '#6c7480'], cacti: 0, tuft: ['snowgrass', 2500], mount: ['#5b6670', '#8a95a0', '#f0f5fa'] },
+  { name: "Vulqon", desc: "Qora lava jinslari va issiq tutun",
+    sky: ['#2a1a1a', '#9b4124', '#4a2a22'], cover: .45, sunC: '#ff8a4a', sunI: .8, sunDir: 1.6,
+    hemi: ['#ffb08a', '#2a1410', .95], fog: '#5c2a1c', fogN: 140, fogF: 900, exposure: 1.0,
+    ground: { base: [44, 38, 36], spread: 14, bump: 1.4 }, road: '#2a2624',
+    amp: 10, f: [.009, .007, .015, .011, .024], trees: [['dead', 220, 28]],
+    rocks: [240, '#2e2a28'], cacti: 0, tuft: ['drygrass', 1500], mount: ['#3a2a26', '#4f3a33', '#7a5a4a'] },
+  { name: "Qizil kanyon", desc: "Qizil qoyalar va tor vodiylar",
+    sky: ['#3f7fc0', '#f0b38a', '#ffffff'], cover: 2, sunC: '#ffd6b0', sunI: 1.3, sunDir: 3.2,
+    hemi: ['#ffd6b5', '#8a4a32', 1.05], fog: '#e7a883', fogN: 200, fogF: 1200, exposure: 1.1,
+    ground: { base: [170, 88, 56], spread: 20, bump: 1 }, road: '#5b4b44',
+    amp: 26, f: [.007, .006, .014, .01, .022], trees: [['dead', 80, 30]],
+    rocks: [320, '#9a5a3e'], cacti: 180, tuft: ['drygrass', 1500], mount: ['#8a4a32', '#b0623f', '#d9a06e'] }
+];
+let curBiome = null, bioIdx = 0, sceneReady = false;
+
+// Teksturalar: daraxt, palma, qurigan daraxt, o't
+const TEXC = {};
+function makeConifer(hue, light, snow) {
+  return drawTexture(256, 512, g => {
+    g.fillStyle = '#3b2a1c'; g.fillRect(120, 300, 16, 212);
+    for (let y = 20; y < 460; y += 5) {
+      const half = 8 + (y / 460) * 112 * rand(.7, 1);
+      for (let k = 0; k < half / 2.5; k++) {
+        const dx = rand(-half, half), yy = y + Math.abs(dx) * .22 + rand(-5, 5);
+        leaf(g, 128 + dx, yy, rand(5, 11), rand(hue[0], hue[1]), rand(light[0], light[1]));
+        if (snow && Math.random() < .32) {
+          g.fillStyle = 'rgba(244,248,252,.95)'; g.beginPath(); g.ellipse(128 + dx, yy - 4, rand(3, 6), rand(1.5, 3), 0, 0, 7); g.fill();
+        }
+      }
+    }
+  });
+}
+function makeBroad(o) {
+  return drawTexture(256, 512, g => {
+    g.fillStyle = o.trunk; g.fillRect(117, 280, 22, 232);
+    for (let i = 0; i < o.n; i++) {
+      const a = rand(0, 7), r = Math.sqrt(Math.random());
+      const x = 128 + Math.cos(a) * r * 112, y = 200 + Math.sin(a) * r * 165;
+      leaf(g, x, y, rand(o.r[0], o.r[1]), rand(o.hue[0], o.hue[1]), rand(o.light[0], o.light[1]) + (200 - y) * .07);
+    }
+  });
+}
+function makePalm() {
+  return drawTexture(256, 512, g => {
+    g.strokeStyle = '#6b4a2b'; g.lineWidth = 13; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(128, 512); g.quadraticCurveTo(104, 300, 134, 170); g.stroke();
+    for (let k = 0; k < 11; k++) {
+      const a = -Math.PI / 2 + (k - 5) * .36 + rand(-.1, .1), L = rand(90, 125);
+      const x0 = 134, y0 = 170, x1 = x0 + Math.cos(a) * L, y1 = y0 + Math.sin(a) * L * .5 + L * .35;
+      g.strokeStyle = `hsl(${rand(96, 118)},50%,${rand(24, 36)}%)`; g.lineWidth = 10;
+      g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo((x0 + x1) / 2, y0 - 35, x1, y1); g.stroke();
+      g.lineWidth = 3; g.strokeStyle = `hsl(${rand(96, 118)},45%,${rand(20, 30)}%)`;
+      for (let t = .25; t < .95; t += .12) {
+        const px = x0 + (x1 - x0) * t, py = y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * 35;
+        g.beginPath(); g.moveTo(px, py); g.lineTo(px + rand(-4, 4), py + 16); g.stroke();
+      }
+    }
+  });
+}
+function makeDead() {
+  return drawTexture(256, 512, g => {
+    g.strokeStyle = '#4a3a2c'; g.lineCap = 'round';
+    const br = (x, y, a, len, w, d) => {
+      if (d > 5 || len < 10) return;
+      const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+      g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+      for (const s of [-1, 1]) br(x2, y2, a + s * rand(.3, .65), len * rand(.6, .78), w * .68, d + 1);
+    };
+    br(128, 512, -Math.PI / 2 + rand(-.1, .1), 170, 15, 0);
+  });
+}
+function makeGrass(hue, light) {
+  return drawTexture(128, 64, g => {
+    for (let i = 0; i < 90; i++) {
+      const x = rand(8, 120);
+      g.strokeStyle = `hsl(${rand(hue[0], hue[1])},45%,${rand(light[0], light[1])}%)`; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x, 64); g.quadraticCurveTo(x, 40, x + rand(-14, 14), rand(4, 34)); g.stroke();
+    }
+  });
+}
+function tex(key) {
+  if (TEXC[key]) return TEXC[key];
+  const t = {
+    spruce: () => spruceTex,
+    snowspruce: () => makeConifer([100, 140], [18, 30], true),
+    oak: () => oakTex,
+    autumn: () => makeBroad({ hue: [15, 45], light: [30, 42], trunk: '#4a3726', n: 1400, r: [6, 12] }),
+    jungle: () => makeBroad({ hue: [95, 130], light: [12, 22], trunk: '#4a3a24', n: 2200, r: [12, 20] }),
+    birch: () => makeBroad({ hue: [70, 100], light: [45, 60], trunk: '#e8e4da', n: 900, r: [5, 9] }),
+    acacia: () => makeBroad({ hue: [60, 85], light: [30, 42], trunk: '#5a4630', n: 500, r: [4, 7] }),
+    palm: makePalm, dead: makeDead,
+    grass: () => grassTex, drygrass: () => makeGrass([25, 45], [40, 58]), snowgrass: () => makeGrass([0, 0], [85, 97])
+  }[key]();
+  return (TEXC[key] = t);
+}
+
+// Yer va qiyaliklar: trassadan uzoqda balandlik, yo'l tekis qoladi
+function trackDist(x, z) {
+  const i = Math.floor((x - FLD.o) / FLD.c), j = Math.floor((z - FLD.o) / FLD.c);
+  if (i < 0 || j < 0 || i >= FLD.n || j >= FLD.n) return 1000;
+  return FLD.d[j * FLD.n + i];
+}
+function heightAt(x, z) {
+  const b = curBiome;
+  if (!b || !b.amp) return 0;
+  const [f1, f2, f3, f4, f5] = b.f;
+  const n = Math.sin(x * f1 + z * f2 + 1.3) * .55 + Math.sin(x * f3 - z * f4 + .7) * .3 +
+    Math.sin((x * .7 + z) * f5) * .15 + Math.sin(x * f1 * 2.3 + z * f3 * 1.7) * .1;
+  return b.amp * n * THREE.MathUtils.smoothstep(trackDist(x, z), 16, 60);
+}
+
+function solid(geo, color, list, rock = false) {
+  const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color, roughness: .92, flatShading: true }), list.length);
+  const c = new THREE.Color();
+  list.forEach(([x, z, sc], i) => {
+    const sy = sc * (rock ? rand(.5, .9) : rand(.9, 1.2));
+    dummy.position.set(x, heightAt(x, z) + (rock ? -sy * .25 : 0), z);
+    dummy.rotation.set(rock ? rand(0, 3) : 0, rand(0, 6.28), rock ? rand(0, 3) : 0);
+    dummy.scale.set(sc * rand(.8, 1.3), sy, sc * rand(.8, 1.3));
+    dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+    m.setColorAt(i, c.setScalar(rand(.85, 1.1)));
+  });
+  m.castShadow = true; envG.add(m);
+  return m;
+}
+function tuftSpots(n) {
+  const out = [];
+  for (let t = 0; out.length < n && t < n * 4; t++) {
+    const j = Math.random() * N | 0, side = Math.random() < .5 ? -1 : 1;
+    const p = at(j, side * rand(LIMIT + 1.8, LIMIT + 14));
+    if (clear(p.x, p.z, LIMIT + 1.5)) out.push([p.x, p.z, rand(.6, 1.5)]);
+  }
+  return out;
+}
+function clearEnv() {
+  for (const o of envG.children) {
+    o.geometry?.dispose();
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m?.dispose());
+  }
+  envG.clear();
+}
+function rebuildGround(b) {
+  if (groundMesh) {
+    scene.remove(groundMesh); groundMesh.geometry.dispose();
+    groundMesh.material.map?.dispose(); groundMesh.material.dispose();
+  }
+  const tx = noiseTexture(b.ground.base, b.ground.spread, 250, 250);
+  const geo = new THREE.PlaneGeometry(2000, 2000, 120, 120);
+  geo.rotateX(-Math.PI / 2);
+  const pa = geo.attributes.position;
+  for (let i = 0; i < pa.count; i++) pa.setY(i, heightAt(pa.getX(i), pa.getZ(i)) - .05);
+  geo.computeVertexNormals();
+  groundMesh = new THREE.Mesh(geo, mat(0xffffff, { map: tx, bumpMap: tx, bumpScale: b.ground.bump }));
+  groundMesh.receiveShadow = true;
+  scene.add(groundMesh);
+}
+function buildMountains(b) {
+  const A = 360, R = 14, pos = [], col = [], idx = [], c = new THREE.Color();
+  const wave = (a, r) => Math.sin(a * 5 + r) * .5 + Math.sin(a * 11 - r * .7) * .28 +
+    Math.sin(a * 29 + r * 1.9) * .14 + Math.sin(a * 67 - r * 1.3) * .08;
+  for (let j = 0; j <= R; j++) for (let i = 0; i <= A; i++) {
+    const a = i / A * Math.PI * 2, t = j / R, r = 540 + t * 260;
+    const h = Math.max(0, Math.sin(t * Math.PI)) * (85 + 75 * wave(a, t * 5)) + rand(-3, 3) * Math.sin(t * Math.PI);
+    pos.push(100 + Math.cos(a) * r, h - 2, Math.sin(a) * r);
+    c.set(h > 112 ? b.mount[2] : h > 62 ? b.mount[1] : b.mount[0]).offsetHSL(0, 0, rand(-.025, .025));
+    col.push(c.r, c.g, c.b);
+  }
+  for (let j = 0; j < R; j++) for (let i = 0; i < A; i++) {
+    const a = j * (A + 1) + i, bb = a + 1, d = a + A + 1;
+    idx.push(a, bb, d, bb, d + 1, d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  envG.add(new THREE.Mesh(g, mat(0xffffff, { vertexColors: true, flatShading: true })));
+}
+function buildVegetation(b) {
+  clearEnv();
+  const q = IS_TOUCH ? .5 : 1;
+  for (const [key, n, minD] of b.trees) {
+    const w = key === 'palm' ? 9 : key === 'birch' ? 6 : 7.5;
+    plant(crossGeometry(w, 14), tex(key), forest(Math.round(n * q), minD), true);
+  }
+  if (b.cacti) {
+    const cg = new THREE.CylinderGeometry(.32, .38, 3.2, 8); cg.translate(0, 1.6, 0);
+    solid(cg, '#3f7a3a', forest(Math.round(b.cacti * q), 28));
+  }
+  if (b.rocks[0]) solid(new THREE.IcosahedronGeometry(1, 0), b.rocks[1], forest(Math.round(b.rocks[0] * q), 20), true);
+  if (b.tuft[1]) plant(crossGeometry(1.6, .7), tex(b.tuft[0]), tuftSpots(Math.round(b.tuft[1] * q)), false);
+  buildMountains(b);
+}
+function applyBiome(b) {
+  curBiome = b;
+  skyU.uTop.value = hexV(b.sky[0]); skyU.uBot.value = hexV(b.sky[1]); skyU.uCloud.value = hexV(b.sky[2]);
+  skyU.uSun.value = hexV(b.sunC); skyU.uCover.value = b.cover; skyU.uSunI.value = b.sunI;
+  scene.fog.color.set(b.fog); scene.fog.near = b.fogN; scene.fog.far = b.fogF;
+  hemi.color.set(b.hemi[0]); hemi.groundColor.set(b.hemi[1]); hemi.intensity = b.hemi[2];
+  sun.color.set(b.sunC); sun.intensity = b.sunDir;
+  renderer.toneMappingExposure = b.exposure;
+  roadMat.color.set(b.road);
+  rebuildGround(b);
+  buildVegetation(b);
+}
+function pickBio(i) {
+  bioIdx = (i + BIOMES.length) % BIOMES.length;
+  const b = BIOMES[bioIdx];
+  $('bioName').textContent = b.name; $('bioDesc').textContent = b.desc;
+  applyBiome(b);
+}
+
+// Mashina detallari: yon jalyuzilar, havo kiraverlari, splitter, diffuzor va boshqalar
+function detailCar(car, color, type) {
+  const m = carMats(new THREE.Color(color));
+  const part = (w, h, d, mt, x, y, z, ry = 0, rz = 0) => {
+    const b = add(new THREE.BoxGeometry(w, h, d), mt, x, y, z, car);
+    b.rotation.set(0, ry, rz); return b;
+  };
+  if (type === 'hyper') {
+    for (const s of [-1, 1]) {
+      part(.05, .22, .5, m.black, s * .9, .52, .5);                       // yon havo kiraverlari
+      part(.02, .2, .46, m.carbon, s * .93, .52, .5);
+      for (let k = 0; k < 4; k++) part(.05, .018, .2, m.black, s * .7, .74 + k * .035, -1.85, 0, s * -.25);   // jalyuzi
+      part(.3, .03, .5, m.carbon, s * .7, .3, 2.2, s * .25);             // old kanard
+      part(.06, .05, 2.8, m.carbon, s * 1.0, .18, .1);                   // yon yubka
+      part(.02, .02, 2.2, m.accent, s * .98, .66, .1);                   // yon chiziq
+    }
+    part(.9, .05, .18, m.carbon, 0, .26, 2.45);                          // splitter
+    for (const x of [-.8, -.4, 0, .4, .8]) part(.02, .16, .28, m.carbon, x, .2, 2.32);
+    for (const x of [-.7, -.35, 0, .35, .7]) part(.03, .2, .3, m.carbon, x, .16, -2.4);   // diffuzor qovurg'alari
+  } else if (type === 'mono') {
+    for (const s of [-1, 1]) {
+      part(.04, .2, .5, m.black, s * .36, .46, -.2);                     // yon pod kiraverlari
+      part(.05, .04, .5, m.accent, s * .39, .58, -.3);
+      const ex = add(new THREE.CylinderGeometry(.045, .055, .22, 14), m.gold, s * .22, .48, -1.66, car);
+      ex.rotation.x = Math.PI / 2;                                        // chiqarish quvuri
+    }
+    part(.25, .06, .4, m.carbon, 0, .28, 1.95);                          // burun
+    part(1.2, .12, .06, m.carbon, 0, .2, -1.7);                          // diffuzor
+  } else if (type === 'concept') {
+    for (const s of [-1, 1]) {
+      for (const z of [-1.2, -.2, .6, 1.4]) part(.012, .45, .012, m.black, s * .975, .82, z);   // panel chiziqlari
+      for (let k = 0; k < 4; k++) part(.02, .18, .03, m.black, s * .97, .9, -1.8 + k * .07);     // orqa ventilyatsiya
+    }
+    part(1.1, .08, .02, m.black, 0, .62, 2.5);                           // old panjara
+    part(1.0, .1, .22, m.black, 0, .46, -2.52);                          // diffuzor
+  }
 }
 
 /* ---------- Poygachilar ---------- */
@@ -868,6 +1186,8 @@ function startRace() {
 $('swatches').onclick = e => { const c = e.target.dataset.c; if (c) { pickedColor = c; me.mesh.bodyMat.color.set(c); refreshMenu(); } };
 $('prev').onclick = () => pick(sel - 1);
 $('next').onclick = () => pick(sel + 1);
+$('bioP').onclick = () => pickBio(bioIdx - 1);
+$('bioX').onclick = () => pickBio(bioIdx + 1);
 $('go').onclick = startRace;
 refreshMenu();
 
@@ -890,7 +1210,9 @@ const keys = {};
 let view = 0, paused = false, nitro = 100;
 addEventListener('keydown', e => {
   if (mode === 'menu') {
-    if (e.code === 'ArrowLeft' || e.code === 'KeyA') pick(sel - 1);
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') pickBio(bioIdx - 1);
+    else if (e.code === 'ArrowDown' || e.code === 'KeyS') pickBio(bioIdx + 1);
+    else if (e.code === 'ArrowLeft' || e.code === 'KeyA') pick(sel - 1);
     else if (e.code === 'ArrowRight' || e.code === 'KeyD') pick(sel + 1);
     else if (e.code === 'Enter' || e.code === 'Space') startRace();
     e.preventDefault(); return;
@@ -1139,6 +1461,7 @@ if (!IS_TOUCH) (async () => {
 /* ---------- Asosiy sikl ---------- */
 const camPos = new THREE.Vector3(), look = new THREE.Vector3();
 let last = performance.now(), first = true, fovBoost = 0;
+pickBio(0);
 renderer.setAnimationLoop(now => {
   const dt = Math.min((now - last) / 1000, .05); last = now;
   if (!paused) {
