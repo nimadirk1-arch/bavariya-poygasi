@@ -2,122 +2,148 @@
 <html lang="uz">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Bavariya Poygasi — Mobil</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Bavariya Poygasi</title>
 <style>
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
-  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000;font-family:'Segoe UI',Arial,sans-serif;color:#fff;touch-action:none}
+  html,body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  body{margin:0;overflow:hidden;background:#000;font-family:'Segoe UI',Arial,sans-serif;color:#fff}
   canvas{display:block}
-  .hud{position:fixed;text-shadow:0 1px 3px #000;pointer-events:none;z-index:2}
-  .box{background:rgba(10,12,18,.62);padding:5px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.12)}
-  #top{left:10px;top:10px;display:flex;gap:6px;font-size:10px}
-  #top b{display:block;font-size:20px;line-height:1.1}
-  #time{left:50%;top:10px;transform:translateX(-50%);font:700 15px monospace}
-  #map{right:10px;top:10px;width:110px;height:96px;padding:4px}
-  #top-btns{right:128px;top:10px;display:flex;gap:6px;pointer-events:auto}
-  .mini-btn{background:rgba(10,12,18,.68);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:6px;padding:6px 10px;font-size:12px;font-weight:700}
-  .mini-btn:active{background:rgba(255,255,255,.25)}
-  #msg{left:50%;top:36%;transform:translate(-50%,-50%);font-size:52px;font-weight:900;text-align:center;white-space:nowrap}
-  #msg .sub{font-size:18px;margin-top:6px;font-weight:700}
-
-  /* Mobil HUD paneli (spidometr + nitro) */
-  #mobile-speed{left:50%;bottom:14px;transform:translateX(-50%);background:rgba(10,12,18,.7);border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:6px 14px;text-align:center;min-width:130px}
-  #spd-val{font-size:24px;font-weight:900;line-height:1}
-  #spd-unit{font-size:10px;opacity:.8}
-  #nitro-bar-wrap{width:100%;height:6px;background:rgba(255,255,255,.18);border-radius:4px;overflow:hidden;margin-top:5px}
-  #nitro-bar{height:100%;width:100%;background:#29b6ff}
-
-  /* Sensorli boshqaruv tugmalari */
-  .controls{position:fixed;bottom:14px;z-index:5;display:flex;gap:10px;align-items:flex-end}
-  #steer-pad{left:14px}
-  #pedal-pad{right:14px}
-  .tbtn{
-    width:62px;height:62px;border-radius:50%;
-    background:rgba(12,16,24,.62);
-    border:2px solid rgba(255,255,255,.28);
-    color:#fff;font-size:11px;font-weight:800;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    box-shadow:0 4px 12px rgba(0,0,0,.45);
+  .hud{position:fixed;text-shadow:0 1px 3px #000;pointer-events:none}
+  .box{background:rgba(10,12,18,.6);padding:6px 14px;border-radius:3px}
+  #top{left:16px;top:14px;display:flex;gap:8px;font-size:12px}
+  #top b{display:block;font-size:30px}
+  #board{left:16px;top:90px;width:190px;font-size:13px}
+  #board div{background:rgba(10,12,18,.55);margin-bottom:2px;padding:4px 8px}
+  #board div.me{background:rgba(255,255,255,.88);color:#111;text-shadow:none;font-weight:700}
+  #time{left:50%;top:14px;transform:translateX(-50%);font:700 24px monospace}
+  #map{right:16px;top:14px}
+  #dash{left:50%;bottom:8px;transform:translateX(-50%)}
+  #msg{left:50%;top:34%;transform:translate(-50%,-50%);font-size:80px;font-weight:900;text-align:center;white-space:nowrap}
+  #help{left:16px;bottom:10px;font-size:12px;opacity:.8;line-height:1.6}
+  body.menu .hud{display:none!important}
+  body:not(.menu) #menu{display:none}
+  #menu{position:fixed;inset:0;pointer-events:none;font-family:'Segoe UI',Arial,sans-serif;
+    background:linear-gradient(90deg,rgba(6,8,14,.78) 0,rgba(6,8,14,.25) 38%,transparent 60%),linear-gradient(0deg,rgba(6,8,14,.75),transparent 28%)}
+  #menu>*{pointer-events:auto}
+  #mtitle{position:absolute;left:5vw;top:5vh;font:900 15px Arial;letter-spacing:.5em;color:#9db8ff}
+  #minfo{position:absolute;left:5vw;top:50%;transform:translateY(-50%);width:min(340px,80vw)}
+  #cname{font:900 clamp(30px,4.4vw,56px)/1 'Segoe UI',Arial;letter-spacing:-.01em}
+  #cdesc{opacity:.75;margin:8px 0 22px;font-size:15px}
+  .bar{display:flex;align-items:center;gap:12px;margin:9px 0;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+  .bar span{width:92px;opacity:.8}
+  .bar i{flex:1;height:5px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden}
+  .bar b{display:block;height:100%;background:linear-gradient(90deg,#29b6ff,#7cf);transition:width .35s}
+  #swatches{display:flex;gap:8px;margin-top:24px;flex-wrap:wrap}
+  #swatches i{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid rgba(255,255,255,.35)}
+  #swatches i.on{border-color:#fff;box-shadow:0 0 0 3px rgba(120,190,255,.6)}
+  .arrow{position:absolute;top:50%;transform:translateY(-50%);width:54px;height:54px;border-radius:50%;border:1px solid rgba(255,255,255,.4);
+    background:rgba(10,14,22,.5);color:#fff;font-size:30px;cursor:pointer}
+  #prev,#next{top:auto;bottom:calc(6vh - 8px);transform:none} #prev{left:calc(50% - 250px)} #next{left:calc(50% + 196px)}
+  #go{position:absolute;left:50%;bottom:6vh;transform:translateX(-50%);padding:15px 38px;border:0;border-radius:4px;background:#1f6fe5;color:#fff;
+    font:800 16px Arial;letter-spacing:.14em;cursor:pointer}
+  #go:hover{background:#3a85f5}
+  #mhint{position:absolute;left:50%;bottom:2.4vh;transform:translateX(-50%);font-size:12px;opacity:.6}
+  #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.45) 100%)}
+  #hudbtns{position:fixed;right:16px;top:172px;display:flex;gap:6px}
+  body.menu #hudbtns,body.menu #touch,body.menu #rot{display:none!important}
+  #hudbtns button{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,14,22,.55);color:#fff;font-size:18px;cursor:pointer}
+  #touch{display:none}
+  body.touch:not(.menu) #touch{display:block}
+  .tpad{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));display:grid;gap:10px;touch-action:none}
+  .tpad.left{left:max(14px,env(safe-area-inset-left));grid-template-columns:96px 96px;align-items:end}
+  .tpad.right{right:max(14px,env(safe-area-inset-right));grid-template-columns:84px 106px;grid-template-areas:"d n" "b g";align-items:end;justify-items:center}
+  #touch button{width:84px;height:84px;border-radius:50%;border:2px solid rgba(255,255,255,.38);background:rgba(15,20,30,.45);color:#fff;font:800 12px Arial;letter-spacing:.06em;touch-action:none}
+  .tpad.left button{width:96px;height:96px;font-size:34px}
+  #touch button.on{background:rgba(41,182,255,.6);border-color:#fff}
+  #touch .g{grid-area:g;width:106px;height:106px;background:rgba(40,170,80,.5);font-size:15px}
+  #touch .b{grid-area:b;background:rgba(210,50,40,.45)}
+  #touch .n{grid-area:n;background:rgba(40,120,230,.5)}
+  #touch .d{grid-area:d}
+  #rot{display:none;position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);background:rgba(10,12,18,.88);padding:14px 20px;border-radius:8px;text-align:center;font-size:15px;z-index:5;max-width:80vw}
+  @media(orientation:portrait){body.touch:not(.menu) #rot:not(.gone){display:block}}
+  body.touch #dash{transform:translateX(-50%) scale(.55);transform-origin:50% 100%;bottom:4px}
+  body.touch #map{transform:scale(.7);transform-origin:100% 0;right:12px;top:10px}
+  body.touch #hudbtns{top:122px;right:12px}
+  body.touch #hudbtns button{width:44px;height:44px}
+  body.touch #top{left:10px;top:8px;transform:scale(.85);transform-origin:0 0}
+  body.touch #time{font-size:18px;top:8px}
+  body.touch #msg{font-size:54px}
+  body.touch #mhint{display:none}
+  @media(max-aspect-ratio:6/5){
+    #minfo{top:10vh;transform:none;width:88vw}
+    #cname{font-size:34px} #cdesc{margin:6px 0 10px} .bar{margin:5px 0} #swatches{margin-top:12px}
+    #menu{background:linear-gradient(180deg,rgba(6,8,14,.8) 0,rgba(6,8,14,.2) 42%,transparent 55%),linear-gradient(0deg,rgba(6,8,14,.75),transparent 28%)}
+    #prev,#next{top:50%;bottom:auto;transform:translateY(-50%)} #prev{left:8px} #next{left:auto;right:8px}
+    #go{padding:14px 26px;font-size:15px}
+    #touch .tpad.left{grid-template-columns:72px 72px}
+    #touch .tpad.left button{width:72px;height:72px;font-size:26px}
+    #touch .tpad.right{grid-template-columns:66px 88px}
+    #touch .tpad.right button{width:66px;height:66px;font-size:10px}
+    #touch .tpad.right .g{width:88px;height:88px;font-size:13px}
+    body.touch #dash{bottom:196px}
+    body.touch #time{left:10px;top:60px;transform:none}
   }
-  .tbtn span{font-size:18px;line-height:1}
-  .tbtn.active{transform:scale(.94);background:rgba(41,182,255,.38);border-color:#29b6ff}
-  .tbtn.gas.active{background:rgba(52,199,89,.42);border-color:#34c759}
-  .tbtn.brake.active{background:rgba(255,59,48,.42);border-color:#ff3b30}
-  .tbtn.drift.active{background:rgba(255,159,10,.42);border-color:#ff9f0a}
-  .tbtn.small{width:50px;height:50px;font-size:10px}
-  .tbtn.small span{font-size:15px}
-  .col-stack{display:flex;flex-direction:column;gap:8px}
-
-  #board,#help,#dash{display:none}
-  @media (min-width:901px) and (pointer:fine){
-    #board,#help,#dash{display:block}
-    #map{width:170px;height:150px}
-    #mobile-speed,.controls{display:none}
-  }
+  @media(max-width:900px){#board,#help{display:none}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
-<body>
-<div id="top" class="hud">
-  <div class="box">O'RIN<b id="pos">6/6</b></div>
-  <div class="box">AYLANA<b id="lap">1/3</b></div>
-</div>
+<body class="menu">
+<div id="top" class="hud"><div class="box">O'RIN<b id="pos">6/6</b></div><div class="box">AYLANA<b id="lap">1/3</b></div></div>
+<div id="board" class="hud"></div>
 <div id="time" class="hud box">0:00.000</div>
-
-<div id="top-btns" class="hud">
-  <button class="mini-btn" id="btn-cam">KAM</button>
-  <button class="mini-btn" id="btn-rst">R</button>
-  <button class="mini-btn" id="btn-pause">II</button>
-</div>
-
 <canvas id="map" class="hud box" width="170" height="150"></canvas>
 <canvas id="dash" class="hud" width="520" height="170"></canvas>
-
-<div id="mobile-speed" class="hud">
-  <span id="spd-val">0</span> <span id="spd-unit">km/s</span>
-  <div id="nitro-bar-wrap"><div id="nitro-bar"></div></div>
-</div>
-
 <div id="msg" class="hud"></div>
-<div id="help" class="hud">W/↑ gaz · S/↓ tormoz<br>A/D burilish · Space drift<br>Shift nitro · C kamera<br>R trassaga · P pauza</div>
-
-<!-- Chap: Rul -->
-<div id="steer-pad" class="controls">
-  <button class="tbtn" id="b-left"><span>◀</span>CHAP</button>
-  <button class="tbtn" id="b-right"><span>▶</span>O'NG</button>
+<div id="vig"></div>
+<div id="hudbtns"><button id="bSnd" title="Ovoz">🔊</button><button id="bCam" title="Kamera">📷</button><button id="bPause" title="Pauza">⏸</button><button id="bReset" title="Trassaga qaytish">↻</button></div>
+<div id="rot">Yaxshiroq o'ynash uchun telefonni <b>yotiq</b> (gorizontal) holatga o'tkazing<br><small>(yopish uchun bosing)</small></div>
+<div id="touch">
+  <div class="tpad left"><button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button></div>
+  <div class="tpad right"><button class="d" data-k="Space">DRIFT</button><button class="n" data-k="ShiftLeft">NITRO</button><button class="b" data-k="ArrowDown">TORMOZ</button><button class="g" data-k="ArrowUp">GAZ</button></div>
 </div>
-
-<!-- O'ng: Drift, Nitro, Tormoz, Gaz -->
-<div id="pedal-pad" class="controls">
-  <div class="col-stack">
-    <button class="tbtn drift small" id="b-drift"><span>↻</span>DRIFT</button>
-    <button class="tbtn small" id="b-nitro"><span>⚡</span>NITRO</button>
+<div id="menu">
+  <div id="mtitle">BAVARIYA POYGASI</div>
+  <div id="minfo">
+    <div id="cname"></div><div id="cdesc"></div>
+    <div class="bar"><span>Tezlik</span><i><b id="b0"></b></i></div>
+    <div class="bar"><span>Tezlanish</span><i><b id="b1"></b></i></div>
+    <div class="bar"><span>Boshqaruv</span><i><b id="b2"></b></i></div>
+    <div id="swatches"></div>
   </div>
-  <button class="tbtn brake" id="b-brake"><span>■</span>TORMOZ</button>
-  <button class="tbtn gas" id="b-gas"><span>▲</span>GAZ</button>
+  <button id="prev" class="arrow">‹</button><button id="next" class="arrow">›</button>
+  <button id="go">POYGANI BOSHLASH ▸</button>
+  <div id="mhint">← → mashinani tanlang · Enter — boshlash</div>
 </div>
+<div id="help" class="hud">W/↑ gaz · S/↓ tormoz<br>A/D burilish · Space drift<br>Shift nitro · C kamera<br>R trassaga · P pauza</div>
 
 <script type="module">
 import * as THREE from 'three';
 
+// Telefon / planshet aniqlanadi: yengilroq grafika va sensorli tugmalar
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches || location.search.includes('touch');
+document.body.classList.toggle('touch', IS_TOUCH);
+addEventListener('contextmenu', e => e.preventDefault());
+
 const $ = id => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
-const isMobile = matchMedia('(pointer: coarse)').matches || innerWidth < 900;
 
 /* ---------- Sahna, yorug'lik, osmon ---------- */
-const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.25 : 1.5));
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, IS_TOUCH ? 1.25 : 1.75));
+renderer.toneMappingExposure = 1.05;
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = !isMobile;
+renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xaec4d8, 200, 1300);
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 2000);
+scene.fog = new THREE.Fog(0xaec4d8, 220, 1400);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 2000);
 
-const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 12), new THREE.ShaderMaterial({
+const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false,
   vertexShader: 'varying vec3 p; void main(){p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: `varying vec3 p;
@@ -127,42 +153,43 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 12), new THREE.Shad
     void main(){vec3 d=normalize(p);
       vec3 c=mix(vec3(.55,.68,.8),vec3(.08,.24,.55),pow(max(d.y,0.),.55));
       vec2 u=d.xz/(d.y+.15)*2.;
-      float k=0.,a=.5;vec2 q=u;for(int i=0;i<5;i++){k+=a*n(q);q=q*2.13+17.;a*=.5;}
-      c=mix(c,mix(vec3(.72,.77,.85),vec3(1.),smoothstep(.55,.85,k)),smoothstep(.48,.78,k)*smoothstep(.02,.22,d.y));
+      float k=0.,a=.5;vec2 q=u;for(int i=0;i<6;i++){k+=a*n(q);q=q*2.13+17.;a*=.5;}
+      c=mix(c,mix(vec3(.72,.77,.85),vec3(.97),smoothstep(.55,.85,k)),smoothstep(.48,.78,k)*smoothstep(.02,.22,d.y));
+      vec3 sd=normalize(vec3(50.,80.,30.)); float sn=max(dot(d,sd),0.);
+      c+=vec3(1.,.82,.55)*(pow(sn,900.)*14.+pow(sn,14.)*.22);
       gl_FragColor=vec4(c,1.);}`
 }));
 sky.renderOrder = -1;
 scene.add(sky);
 
+// Mashina bo'yog'ida osmon aks etishi uchun muhit xaritasi
 const envScene = new THREE.Scene();
 envScene.add(sky.clone());
 const envMap = new THREE.PMREMGenerator(renderer).fromScene(envScene, 0, 1, 1000).texture;
 
-scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x40502a, 1.2));
-const sun = new THREE.DirectionalLight(0xfff0d8, 2.3);
-if (!isMobile) {
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 250 });
-  sun.shadow.bias = -0.0005;
-}
+scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x40502a, 1.1));
+const sun = new THREE.DirectionalLight(0xffefd6, 2.9);
+sun.castShadow = true;
+sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 250 });
+sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 
 /* ---------- Teksturalar ---------- */
 function noiseTexture(base, spread, rx, ry) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = `rgb(${base})`; g.fillRect(0, 0, 128, 128);
-  const count = isMobile ? 4000 : 12000;
-  for (let i = 0; i < count; i++) {
+  g.fillStyle = `rgb(${base})`; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 14000; i++) {
     const d = rand(-spread, spread);
     g.fillStyle = `rgb(${base.map(v => v + d | 0)})`;
-    g.fillRect(rand(0, 128), rand(0, 128), 2, 2);
+    g.fillRect(rand(0, 256), rand(0, 256), 2, 2);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rx, ry);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   return t;
 }
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
@@ -170,12 +197,13 @@ const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, rough
 function add(geo, material, x = 0, y = 0, z = 0, parent = scene) {
   const m = new THREE.Mesh(geo, material);
   m.position.set(x, y, z);
-  if (!isMobile) m.castShadow = m.receiveShadow = true;
+  m.castShadow = m.receiveShadow = true;
   parent.add(m);
   return m;
 }
 
-const ground = add(new THREE.PlaneGeometry(2000, 2000), mat(0xffffff, { map: noiseTexture([72, 105, 42], 22, 250, 250) }), 0, -0.05, 0);
+const groundTex = noiseTexture([72, 105, 42], 22, 250, 250);
+const ground = add(new THREE.PlaneGeometry(2000, 2000), mat(0xffffff, { map: groundTex, bumpMap: groundTex, bumpScale: .8 }), 0, -0.05, 0);
 ground.rotation.x = -Math.PI / 2;
 
 /* ---------- Trassa ---------- */
@@ -185,7 +213,7 @@ const curve = new THREE.CatmullRomCurve3(
   .map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal');
 const P = curve.getSpacedPoints(N).slice(0, N);
 const T = P.map((_, i) => P[(i + 1) % N].clone().sub(P[(i - 1 + N) % N]).normalize());
-const L = T.map(t => new THREE.Vector3(t.z, 0, -t.x));
+const L = T.map(t => new THREE.Vector3(t.z, 0, -t.x));   // chap tomon
 const STEP = curve.getLength() / N;
 const at = (i, off, y = 0) => P[i].clone().addScaledVector(L[i], off).setY(y);
 
@@ -210,7 +238,8 @@ function ribbon(o1, o2, y1, y2, material, colorFn) {
   return m;
 }
 
-ribbon(W/2, -W/2, .02, .02, mat(0xffffff, { map: noiseTexture([68, 69, 73], 20, 2, 1), roughness: .9 }));
+const roadTex = noiseTexture([68, 69, 73], 20, 3, 6);
+ribbon(W/2, -W/2, .02, .02, mat(0xffffff, { map: roadTex, bumpMap: roadTex, bumpScale: 1.4, roughness: .82 }));
 ribbon(3, 1.2, .028, .028, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .16, depthWrite: false }));
 ribbon(-1.2, -3, .028, .028, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .16, depthWrite: false }));
 const paint = mat(0xe8e8e8);
@@ -223,10 +252,13 @@ for (const s of [1, -1]) {
   const strip = (a, b, y, m, f) => ribbon(Math.max(a*s, b*s), Math.min(a*s, b*s), y, y, m, f);
   strip(W/2, W/2 + 1.2, .05, curbMat, curbColor);
   strip(W/2 + 1.2, W/2 + 4, .01, gravel);
-  ribbon(s * (LIMIT + 1), s * (LIMIT + 1), .45, 1.0, mat(0xb8bec6, { metalness: .8, roughness: .35, envMap, side: THREE.DoubleSide }));
-  for (let i = 0; i < N; i += 6) add(new THREE.BoxGeometry(.18, 1, .18), mat(0x555b63), 0, 0, 0).position.copy(at(i, s * (LIMIT + 1.15), .5));
+  // Uzluksiz metall to'siq
+  ribbonWall(s * (LIMIT + 1), .45, 1.0, mat(0xb8bec6, { metalness: .8, roughness: .35, envMap, side: THREE.DoubleSide }));
+  for (let i = 0; i < N; i += 4) add(new THREE.BoxGeometry(.18, 1, .18), mat(0x555b63), 0, 0, 0).position.copy(at(i, s * (LIMIT + 1.15), .5));
 }
+function ribbonWall(off, y1, y2, material) { ribbon(off, off, y1, y2, material); }
 
+// Start/finish chizig'i va arka
 const start = new THREE.Group();
 start.position.copy(P[0]);
 start.rotation.y = Math.atan2(T[0].x, T[0].z);
@@ -238,11 +270,14 @@ add(new THREE.BoxGeometry(21, 1.6, .8), mat(0x1f4fa8), 0, 7.6, 0, start);
 
 /* ---------- Atrof-muhit ---------- */
 const clear = (x, z, r) => P.every(p => (p.x - x) ** 2 + (p.z - z) ** 2 > r * r);
+
+// Rasmli (yaproqli) tekstura yasash
 function drawTexture(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'));
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
 }
 const leaf = (g, x, y, r, hue, light) => {
@@ -261,13 +296,21 @@ const spruceTex = drawTexture(256, 512, g => {
 });
 const oakTex = drawTexture(256, 512, g => {
   g.fillStyle = '#4a3726'; g.fillRect(117, 280, 22, 232);
-  for (let i = 0; i < 1200; i++) {
+  for (let i = 0; i < 1500; i++) {
     const a = rand(0, 7), r = Math.sqrt(Math.random());
     const x = 128 + Math.cos(a) * r * 112, y = 200 + Math.sin(a) * r * 165;
     leaf(g, x, y, rand(6, 12), rand(75, 115), rand(14, 24) + (200 - y) * .07);
   }
 });
+const grassTex = drawTexture(128, 64, g => {
+  for (let i = 0; i < 90; i++) {
+    const x = rand(8, 120);
+    g.strokeStyle = `hsl(${rand(70, 105)},45%,${rand(20, 38)}%)`; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x, 64); g.quadraticCurveTo(x, 40, x + rand(-14, 14), rand(4, 34)); g.stroke();
+  }
+});
 
+// Uchta kesishgan tekislik: har tomondan hajmli ko'rinadi
 function crossGeometry(w, h) {
   const pos = [], uv = [], nor = [];
   for (let k = 0; k < 6; k++) {
@@ -283,7 +326,7 @@ function crossGeometry(w, h) {
   return g;
 }
 const dummy = new THREE.Object3D();
-function plant(geo, map, spots) {
+function plant(geo, map, spots, shadow) {
   const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ map, alphaTest: .4 }), spots.length);
   const tint = new THREE.Color();
   spots.forEach(([x, z, sc], i) => {
@@ -291,6 +334,7 @@ function plant(geo, map, spots) {
     m.setMatrixAt(i, dummy.matrix);
     m.setColorAt(i, tint.setScalar(rand(.75, 1.15)));
   });
+  m.castShadow = shadow;
   scene.add(m);
 }
 function forest(count, minDist) {
@@ -301,11 +345,19 @@ function forest(count, minDist) {
   }
   return list;
 }
-plant(crossGeometry(7.5, 14), spruceTex, forest(isMobile ? 1200 : 2300, 27));
-plant(crossGeometry(9, 12), oakTex, forest(isMobile ? 250 : 450, 24));
+plant(crossGeometry(7.5, 14), spruceTex, forest(IS_TOUCH ? 1100 : 2300, 27), true);
+plant(crossGeometry(9, 12), oakTex, forest(IS_TOUCH ? 220 : 450, 24), true);
 
+const tufts = [];
+for (let i = 0; i < (IS_TOUCH ? 3500 : 9000); i++) {
+  const j = Math.random() * N | 0, p = at(j, (Math.random() < .5 ? -1 : 1) * rand(LIMIT + 1.8, LIMIT + 14));
+  if (clear(p.x, p.z, LIMIT + 1.5)) tufts.push([p.x, p.z, rand(.6, 1.5)]);
+}
+plant(crossGeometry(1.6, .7), grassTex, tufts, false);
+
+// Uzluksiz tog' tizmasi: o'rmon, qoya va qor
 {
-  const A = isMobile ? 180 : 360, R = 10, pos = [], col = [], idx = [], c = new THREE.Color();
+  const A = 360, R = 14, pos = [], col = [], idx = [], c = new THREE.Color();
   const wave = (a, r) => Math.sin(a * 5 + r) * .5 + Math.sin(a * 11 - r * .7) * .28 +
     Math.sin(a * 29 + r * 1.9) * .14 + Math.sin(a * 67 - r * 1.3) * .08;
   for (let j = 0; j <= R; j++) for (let i = 0; i <= A; i++) {
@@ -327,9 +379,63 @@ plant(crossGeometry(9, 12), oakTex, forest(isMobile ? 250 : 450, 24));
   scene.add(new THREE.Mesh(g, mat(0xffffff, { vertexColors: true, flatShading: true })));
 }
 
+// Reklama taxtalari (o'ylab topilgan nomlar)
+const ads = [['TURBO UZ', '#c8102e'], ['SAMARQAND GP', '#0b3d91'], ['NITRO+', '#111111'], ['BAVARIYA', '#00806a']]
+  .map(([text, bg]) => new THREE.MeshStandardMaterial({ map: drawTexture(512, 72, g => {
+    g.fillStyle = bg; g.fillRect(0, 0, 512, 72);
+    g.fillStyle = '#fff'; g.font = 'italic 900 44px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, 256, 38);
+  }) }));
+for (let i = 20, k = 0; i < N; i += 28, k++) {
+  const side = k % 3 ? 1 : -1;
+  const board = add(new THREE.PlaneGeometry(8, 1.15), ads[k % ads.length]);
+  board.position.copy(at(i, side * (LIMIT + .7), .85));
+  board.rotation.y = Math.atan2(-side * L[i].x, -side * L[i].z);
+}
+
+// Burilishlardagi shina to'plamlari
+{
+  const list = [];
+  for (let i = 0; i < N; i += 2) {
+    const a = T[i], b = T[(i + 12) % N], turn = a.z * b.x - a.x * b.z;   // musbat = chapga
+    if (Math.abs(turn) > .22) for (let y = 0; y < 3; y++) list.push([at(i, -Math.sign(turn) * (LIMIT + .45), .17 + y * .3), y]);
+  }
+  const geo = new THREE.TorusGeometry(.38, .16, 8, 14); geo.rotateX(Math.PI / 2);
+  const tyres = new THREE.InstancedMesh(geo, mat(0xffffff, { roughness: .9 }), list.length);
+  list.forEach(([p, y], i) => {
+    dummy.position.copy(p); dummy.scale.setScalar(1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+    tyres.setMatrixAt(i, dummy.matrix);
+    tyres.setColorAt(i, new THREE.Color(y === 1 ? 0xd8d8d8 : 0x151515));
+  });
+  tyres.castShadow = true;
+  scene.add(tyres);
+}
+
+// Chiroq ustunlari
+for (let i = 10; i < N; i += 50) {
+  const g = new THREE.Group();
+  g.position.copy(at(i, LIMIT + 3));
+  g.rotation.y = Math.atan2(-L[i].x, -L[i].z);
+  scene.add(g);
+  add(new THREE.CylinderGeometry(.12, .2, 11, 8), mat(0x6b737d, { metalness: .6 }), 0, 5.5, 0, g);
+  add(new THREE.BoxGeometry(.15, .15, 2.4), mat(0x6b737d), 0, 11, 1.1, g);
+  add(new THREE.BoxGeometry(.7, .2, .9), mat(0xffffff, { emissive: 0xfff2cc, emissiveIntensity: .6 }), 0, 10.9, 2.2, g);
+}
+
+// Tomoshabinlar tribunasi (start yonida)
+const stand = new THREE.Group(); start.add(stand);
+for (let r = 0; r < 6; r++) {
+  add(new THREE.BoxGeometry(2, 1 + r, 50), mat(0x8a9099), -19 - r * 2, (1 + r) / 2, 10, stand);
+  for (let k = 0; k < 55; k++)
+    add(new THREE.BoxGeometry(.5, .8, .5), mat(new THREE.Color().setHSL(Math.random(), .6, .5)),
+        -19 - r * 2, r + 1.4, rand(-14, 34), stand).castShadow = false;
+}
+add(new THREE.BoxGeometry(14, .3, 52), mat(0xdfe3e8), -24, 10, 10, stand);
+
 /* ---------- Mashina modeli ---------- */
-function loft(sections, material, parent, power = 3.2) {
-  const rows = [], n = sections.length, M = isMobile ? 24 : 40;
+// Kesimlar bo'ylab silliq kuzov yasash: [z, yarim en, past, tepa]
+function loft(sections, material, parent, power = 3.2, uvRep = [4, 4]) {
+  const rows = [], n = sections.length, M = 40;
   for (let i = 0; i < n - 1; i++) for (let s = 0; s < 6; s++) {
     const t = s / 6, p = [0, 1, 2, 3].map(k => sections[THREE.MathUtils.clamp(i + k - 1, 0, n - 1)]);
     rows.push([0, 1, 2, 3].map(c => .5 * (2 * p[1][c] + (p[2][c] - p[0][c]) * t +
@@ -337,22 +443,23 @@ function loft(sections, material, parent, power = 3.2) {
       (3 * p[1][c] - p[0][c] - 3 * p[2][c] + p[3][c]) * t * t * t)));
   }
   rows.push(sections[n - 1]);
-  const pos = [], idx = [], curveP = v => Math.sign(v) * Math.abs(v) ** (2 / power);
-  const ring = ([z, hw, lo, hi]) => {
+  const pos = [], uv = [], idx = [], curveP = v => Math.sign(v) * Math.abs(v) ** (2 / power);
+  const ring = ([z, hw, lo, hi], v) => {
     for (let j = 0; j < M; j++) {
       const a = j / M * Math.PI * 2;
       pos.push(hw * curveP(Math.cos(a)), (lo + hi) / 2 + (hi - lo) / 2 * curveP(Math.sin(a)), z);
+      uv.push(j / M * uvRep[0], v * uvRep[1]);
     }
   };
-  rows.forEach(ring);
+  rows.forEach((r, i) => ring(r, i / (rows.length - 1)));
   for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < M; j++) {
     const a = i * M + j, b = i * M + (j + 1) % M;
     idx.push(a, b, a + M, b, b + M, a + M);
   }
   for (const [row, back] of [[rows[0], true], [rows[rows.length - 1], false]]) {
     const start = pos.length / 3;
-    ring(row);
-    pos.push(0, (row[2] + row[3]) / 2, row[0]);
+    ring(row, back ? 0 : 1);
+    pos.push(0, (row[2] + row[3]) / 2, row[0]); uv.push(0, 0);
     for (let j = 0; j < M; j++) {
       const a = start + j, b = start + (j + 1) % M;
       idx.push(start + M, back ? b : a, back ? a : b);
@@ -360,19 +467,31 @@ function loft(sections, material, parent, power = 3.2) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   return add(g, material, 0, 0, 0, parent);
 }
-
-function makeCar(color) {
+function label(text, w, h, bg, fg) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  g.fillStyle = fg; g.font = `900 ${h * .7}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, w / 2, h * .54);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map: t, roughness: .5 });
+}
+function makeGT(color, number) {
   const car = new THREE.Group();
+  car.wheelR = .48;
   const body = new THREE.MeshPhysicalMaterial({ color, metalness: .6, roughness: .28, clearcoat: 1, clearcoatRoughness: .04, envMap, envMapIntensity: 1.3 });
+  car.bodyMat = body;
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x0b141d, metalness: .9, roughness: .03, envMap, envMapIntensity: 1.6 });
   const black = mat(0x0c0c0e, { roughness: .55 });
   const rubber = mat(0x101012, { roughness: .95 });
   const chrome = mat(0xc9ced6, { metalness: 1, roughness: .18, envMap });
   const tail = mat(0x660000, { emissive: 0xff1420, emissiveIntensity: 1.3 });
+  car.tailMat = tail;
   const head = mat(0xffffff, { emissive: 0xfff4d0, emissiveIntensity: 1.2 });
   const box = (w, h, d, m, x, y, z) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, car);
 
@@ -381,45 +500,376 @@ function makeCar(color) {
   loft([[-1.65,.6,.92,1.06],[-1,.72,.92,1.35],[-.35,.76,.92,1.49],[.2,.73,.92,1.45],[1.2,.62,.88,1.0]], glass, car, 2.6);
   loft([[-.95,.56,1.31,1.4],[-.4,.64,1.4,1.52],[.25,.57,1.36,1.48]], body, car, 2.6);
 
+  // Spoyler, bamper, diffuzor
   box(2.1, .06, .42, black, 0, 1.4, -2.15);
   for (const x of [-1.07, 1.07]) box(.05, .26, .52, body, x, 1.38, -2.15);
+  for (const x of [-.55, .55]) box(.06, .36, .14, black, x, 1.21, -2.08);
   box(1.75, .24, .3, black, 0, .47, -2.28);
+  for (let x = -.45; x <= .46; x += .22) box(.03, .2, .32, rubber, x, .38, -2.36);
   box(2.0, .07, .5, black, 0, .34, 2.2);
-  box(1.5, .035, .05, tail, 0, .85, -2.38);
+  box(1.0, .2, .1, black, 0, .5, 2.4);
+  for (const x of [-.97, .97]) box(.12, .16, 1.9, black, x, .4, 0);
 
+  // Orqa chiroqlar, raqam, chiqarish quvurlari
+  box(1.5, .035, .05, tail, 0, .85, -2.38);
+  add(new THREE.PlaneGeometry(.62, .17), label('01 UZ ' + number, 256, 70, '#f4f4f4', '#111'), 0, .68, -2.375, car).rotation.y = Math.PI;
   for (const side of [-1, 1]) {
-    add(new THREE.CapsuleGeometry(.055, .34, 4, 8), tail, side * .56, .85, -2.37, car).rotation.z = Math.PI / 2 + side * .08;
-    add(new THREE.CapsuleGeometry(.06, .26, 4, 8), head, side * .56, .69, 2.3, car).rotation.z = Math.PI / 2 - side * .25;
+    add(new THREE.CapsuleGeometry(.055, .34, 4, 10), tail, side * .56, .85, -2.37, car).rotation.z = Math.PI / 2 + side * .08;
+    add(new THREE.TorusGeometry(.1, .025, 8, 18), chrome, side * .55, .47, -2.45, car);
+    add(new THREE.CircleGeometry(.09, 18), rubber, side * .55, .47, -2.44, car).rotation.y = Math.PI;
+    add(new THREE.CapsuleGeometry(.06, .26, 4, 10), head, side * .56, .69, 2.3, car).rotation.z = Math.PI / 2 - side * .25;
+    box(.3, .04, .08, black, side * .9, 1.08, .78);
+    add(new THREE.SphereGeometry(.13, 14, 10), body, side * 1.08, 1.12, .76, car).scale.set(1.2, .75, .9);
+    const plate = add(new THREE.CircleGeometry(.27, 24), label(String(number), 128, 128, '#fff', '#111'), side * 1.005, .74, -.2, car);
+    plate.rotation.y = side * Math.PI / 2;
   }
 
+  // G'ildiraklar va arkalar
   car.wheels = [];
   for (const x of [-1, 1]) for (const z of [-1.45, 1.45]) {
+    const arch = add(new THREE.TorusGeometry(.55, .085, 10, 24, Math.PI), body, x * 1.05, .46, z, car);
+    arch.rotation.y = Math.PI / 2;
     const pivot = new THREE.Group(); pivot.position.set(x * 1.01, .47, z); car.add(pivot);
     const w = new THREE.Group(); pivot.add(w);
     const part = (geo, m, off) => { const p = add(geo, m, x * off, 0, 0, w); p.rotation.y = Math.PI / 2; return p; };
-    part(new THREE.TorusGeometry(.34, .135, 10, 20), rubber, 0).scale.z = 1.4;
-    part(new THREE.TorusGeometry(.3, .028, 6, 20), chrome, .15);
+    part(new THREE.TorusGeometry(.34, .135, 14, 32), rubber, 0).scale.z = 1.4;
+    add(new THREE.CylinderGeometry(.31, .31, .26, 24, 1, true), black, 0, 0, 0, w).rotation.z = Math.PI / 2;
+    add(new THREE.CylinderGeometry(.24, .24, .04, 24), mat(0x777d85, { metalness: .9, roughness: .45, envMap }), 0, 0, 0, w).rotation.z = Math.PI / 2;
+    part(new THREE.TorusGeometry(.3, .028, 8, 32), chrome, .15);
+    for (let k = 0; k < 10; k++) {
+      const a = k * Math.PI / 5;
+      add(new THREE.BoxGeometry(.05, .27, .05), chrome, x * .14, Math.cos(a) * .16, Math.sin(a) * .16, w).rotation.x = a;
+    }
+    add(new THREE.SphereGeometry(.07, 12, 8), chrome, x * .15, 0, 0, w);
+    add(new THREE.BoxGeometry(.06, .18, .12), mat(0xd01818), x * .07, .06, -.2, pivot);   // tormoz supporti
     car.wheels.push({ pivot, w, front: z > 0 });
   }
   scene.add(car);
   return car;
 }
 
+/* ---------- Yangi mashinalar: umumiy qismlar ---------- */
+const TYPES = {
+  hyper:   { name: 'Shamol X1',    desc: "Gullwing eshikli gipermobil", top: 78, acc: 21, grip: .9,   stats: [.95, .8, .6],  color: '#6a1b9a' },
+  mono:    { name: 'Chaqmoq M1',   desc: "Ochiq g'ildirakli yengil poygachi", top: 70, acc: 25, grip: 1.25, stats: [.75, .95, 1],  color: '#17181c' },
+  concept: { name: 'Kelajak 100',  desc: "Kelajak konsepti, elektr yurish", top: 68, acc: 22, grip: 1.1,  stats: [.7, .85, .9],  color: '#c79a82' },
+  gt:      { name: 'Bavariya GT',  desc: "Muvozanatli sport kupe", top: 72, acc: 18, grip: 1,    stats: [.7, .65, .8],  color: '#1746c9' }
+};
+const TYPE_ORDER = ['hyper', 'mono', 'concept', 'gt'];
+
+const carbonTex = drawTexture(64, 64, g => {
+  g.fillStyle = '#0a0a0c'; g.fillRect(0, 0, 64, 64);
+  for (let cy = 0; cy < 8; cy++) for (let cx = 0; cx < 8; cx++) {
+    const gr = g.createLinearGradient(cx * 8, cy * 8, cx * 8 + 8, cy * 8 + 8);
+    gr.addColorStop(0, '#34373e'); gr.addColorStop(1, '#09090b');
+    g.fillStyle = gr;
+    for (let k = 0; k < 4; k++) (cx + cy) % 2 ? g.fillRect(cx * 8, cy * 8 + k * 2, 8, 1) : g.fillRect(cx * 8 + k * 2, cy * 8, 1, 8);
+  }
+});
+carbonTex.wrapS = carbonTex.wrapT = THREE.RepeatWrapping; carbonTex.repeat.set(3, 3);
+
+const meshTex = drawTexture(256, 256, g => {
+  g.fillStyle = '#ececec'; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = 'rgba(90,90,90,.32)'; g.lineWidth = 1.5;
+  for (let y = 0; y < 256; y += 32) for (let x = 0; x < 256; x += 32) {
+    g.beginPath(); g.rect(x, y, 32, 32); g.moveTo(x, y); g.lineTo(x + 32, y + 32); g.moveTo(x + 32, y); g.lineTo(x, y + 32); g.stroke();
+  }
+});
+meshTex.wrapS = meshTex.wrapT = THREE.RepeatWrapping;
+
+const blobTex = drawTexture(128, 128, g => {
+  const gr = g.createRadialGradient(64, 64, 6, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(0,0,0,.7)'); gr.addColorStop(.6, 'rgba(0,0,0,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+});
+
+function carMats(color, accent = 0xd01818) {
+  const body = new THREE.MeshPhysicalMaterial({ color, metalness: .45, roughness: .34, clearcoat: 1, clearcoatRoughness: .03, envMap, envMapIntensity: .8 });
+  const bodyDS = body.clone(); bodyDS.side = THREE.DoubleSide;
+  return {
+    body, bodyDS,
+    glass: new THREE.MeshPhysicalMaterial({ color: 0x05080c, metalness: .25, roughness: .06, envMap, envMapIntensity: .75, side: THREE.DoubleSide }),
+    black: mat(0x0c0c0e, { roughness: .55 }),
+    rubber: mat(0x101012, { roughness: .95 }),
+    chrome: mat(0xc9ced6, { metalness: 1, roughness: .18, envMap }),
+    gold: mat(0xd3a145, { metalness: 1, roughness: .28, envMap }),
+    steel: mat(0x777d85, { metalness: .9, roughness: .45, envMap }),
+    carbon: new THREE.MeshPhysicalMaterial({ map: carbonTex, metalness: .3, roughness: .5, clearcoat: .6, clearcoatRoughness: .15, envMap, envMapIntensity: .35 }),
+    accent: mat(accent, { roughness: .4, metalness: .2 }),
+    interior: mat(0x17171c, { roughness: .85 }),
+    tail: mat(0x660000, { emissive: 0xff1420, emissiveIntensity: 1.5 }),
+    head: mat(0xffffff, { emissive: 0xfff4d0, emissiveIntensity: 1.6 }),
+    caliper: mat(0xd01818, { roughness: .4 })
+  };
+}
+
+// ikki nuqta orasidagi sterjen (osma, qanot tayanchi va h.k.)
+function rod(parent, a, b, r, material) {
+  const d = new THREE.Vector3().subVectors(b, a), len = d.length();
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), material);
+  m.position.copy(a).addScaledVector(d, .5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  m.castShadow = true; parent.add(m);
+  return m;
+}
+
+// Batafsil g'ildirak: shina, disk, tormoz diski, support, spitsalar
+function addWheel(car, m, side, z, o) {
+  const { R, Wd, rimR, tx, spokes = 10, rim = m.chrome, cover } = o;
+  const pivot = new THREE.Group(); pivot.position.set(side * tx, R + .02, z); car.add(pivot);
+  const w = new THREE.Group(); pivot.add(w);
+  const ax = (geo, mt, u) => { const p = add(geo, mt, side * u, 0, 0, w); p.rotation.z = Math.PI / 2; return p; };
+
+  const tire = add(new THREE.TorusGeometry((R + rimR) / 2, (R - rimR) / 2, 14, 40), m.rubber, 0, 0, 0, w);
+  tire.rotation.y = Math.PI / 2; tire.scale.z = Wd / (R - rimR);
+  if (o.stripe) {
+    const ring = add(new THREE.RingGeometry(rimR * 1.06, rimR * 1.1, 40), mat(o.stripe, { roughness: .6, side: THREE.DoubleSide }), side * (Wd * .5 + .003), 0, 0, w);
+    ring.rotation.y = Math.PI / 2;
+  }
+  if (cover) {                                             // yopiq disk (konsept)
+    ax(new THREE.CylinderGeometry(rimR, rimR, Wd * .8, 40), m.black, 0);
+    ax(new THREE.CylinderGeometry(R * .93, R * .93, .05, 48), cover, Wd * .5 + .0);
+    for (let k = 0; k < 20; k++) {
+      const a = k * Math.PI * 2 / 20;
+      add(new THREE.BoxGeometry(.03, .15, .03), m.black, side * (Wd * .5 + .028), Math.cos(a) * R * .66, Math.sin(a) * R * .66, w).rotation.x = a;
+    }
+    ax(new THREE.CylinderGeometry(R * .22, R * .22, .07, 28), m.black, Wd * .5 + .04);
+    ax(new THREE.CylinderGeometry(R * .15, R * .15, .09, 28), m.chrome, Wd * .5 + .045);
+    ax(new THREE.CylinderGeometry(R * .07, R * .07, .1, 20), mat(0x1c4a9a, { emissive: 0x0a2a66, emissiveIntensity: .8 }), Wd * .5 + .05);
+  } else {
+    ax(new THREE.CylinderGeometry(rimR, rimR, Wd * .4, 32), m.black, -Wd * .2);               // ichki barabani
+    ax(new THREE.CylinderGeometry(rimR * .82, rimR * .82, .035, 36), m.steel, Wd * .03);       // tormoz diski
+    ax(new THREE.CylinderGeometry(rimR * .3, rimR * .3, .05, 20), m.steel, Wd * .05);
+    ax(new THREE.TorusGeometry(rimR * .97, .022, 8, 36), rim, Wd * .43).rotation.set(0, Math.PI / 2, 0);
+    for (let k = 0; k < spokes; k++) {
+      const a = k * Math.PI * 2 / spokes, rm = (rimR + .06) / 2;
+      add(new THREE.BoxGeometry(.035, rimR - .06, .05), rim, side * Wd * .38, Math.cos(a) * rm, Math.sin(a) * rm, w).rotation.x = a;
+    }
+    ax(new THREE.CylinderGeometry(.065, .065, .06, 16), rim, Wd * .42);
+    const cal = add(new THREE.BoxGeometry(.07, .15, .22), m.caliper, side * Wd * .12, 0, 0, pivot);
+    cal.position.z = -rimR * .7; cal.position.y = .02;
+  }
+  car.wheels.push({ pivot, w, front: z > 0 });
+}
+
+// Yuqoriga ochiladigan qanotsimon eshiklar (menyuda ochiq turadi)
+function addDoors(car, m, hingeY, z0, len, r) {
+  car.doors = []; car.doorAng = 0;
+  for (const s of [-1, 1]) {
+    const g = new THREE.Group(); g.position.set(s * .3, hingeY, z0); g.side = s; car.add(g);
+    const arc = (rad, a0, a1, mt) => {
+      const geo = new THREE.CylinderGeometry(rad, rad, len, 30, 1, true, s > 0 ? a0 : -a1, a1 - a0);
+      geo.rotateX(-Math.PI / 2); geo.translate(-s * .3, -rad, 0);
+      return add(geo, mt, 0, 0, 0, g);
+    };
+    arc(r, .03, 1.0, m.glass);
+    arc(r + .012, .98, 1.3, m.bodyDS);
+    arc(r + .014, .0, .06, m.bodyDS);
+    const mir = add(new THREE.BoxGeometry(.22, .1, .14), m.bodyDS, s * .78, -.34, .45, g);
+    rod(g, new THREE.Vector3(s * .6, -.3, .45), new THREE.Vector3(s * .72, -.34, .45), .014, m.black);
+    mir.rotation.y = s * .2;
+    car.doors.push(g);
+  }
+}
+
+/* ---------- Gipermobil (binafsha, gullwing) ---------- */
+function buildHyper(car, m, number) {
+  car.wheelR = .38;
+  const box = (w, h, d, mt, x, y, z, p = car) => add(new THREE.BoxGeometry(w, h, d), mt, x, y, z, p);
+  // asosiy tub
+  loft([[-2.25,.62,.3,.6],[-1.9,.74,.28,.82],[-1.0,.84,.26,.84],[-.4,.96,.24,.64],[.3,.96,.24,.6],
+        [1.0,.86,.24,.72],[1.9,.72,.24,.62],[2.3,.5,.26,.42],[2.52,.34,.28,.34]], m.body, car);
+  for (const s of [-1, 1]) {
+    // orqa va old qanotlar (g'ildirak ustida yuzib turadi)
+    loft([[-2.2,.12,.52,.8],[-1.95,.3,.62,1.0],[-1.4,.4,.62,1.05],[-.85,.36,.64,.98],[-.5,.18,.72,.84]], m.body, car).position.x = s * .72;
+    loft([[.95,.18,.66,.8],[1.25,.34,.62,.94],[1.55,.4,.6,.95],[2.05,.34,.58,.82],[2.42,.18,.46,.58]], m.body, car).position.x = s * .74;
+    // old chiroq, havo olish va kanardlar
+    box(.4, .035, .05, m.head, s * .74, .82, 2.3).rotation.y = s * .35;
+    box(.36, .12, .08, m.black, s * .52, .4, 2.42);
+    box(.3, .02, .22, m.carbon, s * .93, .4, 2.15).rotation.z = s * .15;
+    box(.55, .05, .05, m.tail, s * .6, .88, -2.18);
+    box(.34, .26, .05, m.black, s * .9, .8, -2.12).rotation.y = s * .4;
+    // chiqarish quvurlari
+    add(new THREE.CylinderGeometry(.09, .09, .3, 20), m.gold, s * .3, .52, -2.3, car).rotation.x = Math.PI / 2;
+    add(new THREE.CircleGeometry(.07, 18), m.black, s * .3, .52, -2.46, car).rotation.y = Math.PI;
+  }
+  // old oyna, orqa qopqoq va havo oluvchi
+  loft([[.55,.52,.7,1.1],[.95,.58,.7,.88],[1.35,.6,.68,.7]], m.glass, car, 2.6);
+  loft([[-.7,.42,.68,1.08],[-1.2,.5,.66,1.04],[-1.9,.62,.5,.82]], m.body, car, 2.6);
+  box(.5, .14, .4, m.black, 0, 1.08, -.95);
+  box(1.7, .035, .55, m.carbon, 0, .22, 2.3);
+  box(1.4, .12, .4, m.carbon, 0, .3, -2.25);
+  // ichki makon
+  box(1.5, .04, 1.5, m.interior, 0, .67, 0);
+  for (const s of [-1, 1]) {
+    box(.4, .08, .5, m.interior, s * .36, .73, -.1);
+    box(.4, .5, .1, m.interior, s * .36, .95, -.4);
+    box(.05, .42, .11, m.accent, s * .36, .95, -.4);
+  }
+  box(1.5, .12, .35, m.interior, 0, .8, .62);
+  add(new THREE.TorusGeometry(.13, .018, 8, 20), m.black, .36, .98, .42, car).rotation.x = -1.0;
+  // orqa qanot
+  const wing = box(1.9, .04, .55, m.carbon, 0, 1.15, -2.2); wing.rotation.x = .1;
+  box(1.5, .03, .3, m.carbon, 0, 1.3, -2.3).rotation.x = .25;
+  for (const s of [-1, 1]) {
+    box(.04, .34, .65, m.body, s * .97, 1.15, -2.22);
+    rod(car, new THREE.Vector3(s * .3, .8, -1.95), new THREE.Vector3(s * .3, 1.13, -2.2), .022, m.gold);
+  }
+  add(new THREE.PlaneGeometry(.5, .13), label('01 UZ ' + number, 256, 66, '#f4f4f4', '#111'), 0, .5, -2.265, car).rotation.y = Math.PI;
+  addDoors(car, m, 1.12, -.05, 1.3, 1.0);
+  for (const s of [-1, 1]) for (const z of [1.55, -1.45])
+    addWheel(car, m, s, z, { R: .38, Wd: .3, rimR: .27, tx: .98, spokes: 10, rim: m.gold, stripe: 0xf2d03b });
+}
+
+/* ---------- Ochiq g'ildirakli poygachi ---------- */
+function buildMono(car, m, number) {
+  car.wheelR = .34;
+  const box = (w, h, d, mt, x, y, z, p = car) => add(new THREE.BoxGeometry(w, h, d), mt, x, y, z, p);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  loft([[-1.55,.26,.3,.62],[-.9,.36,.26,.72],[-.2,.4,.24,.66],[.6,.36,.24,.52],[1.3,.3,.24,.44],[1.85,.2,.26,.36]], m.body, car, 3);
+  loft([[-.5,.06,.655,.715],[.6,.07,.5,.545],[1.3,.06,.425,.465],[1.82,.04,.335,.375]], m.accent, car, 3);
+  loft([[-.45,.22,.5,.76],[-.95,.26,.46,.66],[-1.55,.2,.42,.52]], m.body, car, 2.8);
+  for (const s of [-1, 1]) {
+    loft([[-1.0,.1,.32,.62],[-.4,.17,.28,.67],[.3,.17,.3,.6],[.9,.1,.34,.5]], m.body, car).position.x = s * .5;
+    loft([[1.0,.08,.3,.45],[1.5,.14,.28,.5],[1.85,.1,.3,.42]], m.body, car).position.x = s * .5;
+    add(new THREE.CylinderGeometry(.1, .1, .08, 24), m.head, s * .5, .4, 1.86, car).rotation.x = Math.PI / 2;
+    add(new THREE.TorusGeometry(.105, .018, 8, 24), m.chrome, s * .5, .4, 1.9, car);
+    box(.05, .03, .05, m.head, s * .12, .3, 1.85);
+    // yon radiator tilimlari
+    for (let k = 0; k < 4; k++) box(.02, .1, .2, m.black, s * .68, .46, -.6 + k * .24);
+    // old qanot himoyasi (g'ildirak usti)
+    const fen = new THREE.CylinderGeometry(.43, .43, .3, 28, 1, true, -.35, Math.PI + .7);
+    fen.rotateZ(Math.PI / 2);
+    add(fen, m.bodyDS, s * .78, .34, 1.25, car);
+    rod(car, V(s * .36, .5, 1.25), V(s * .72, .7, 1.25), .02, m.carbon);
+    // osmalar
+    for (const zf of [1.25, -1.05]) {
+      rod(car, V(s * .3, .36, zf + .2), V(s * .66, .34, zf), .014, m.steel);
+      rod(car, V(s * .3, .48, zf - .2), V(s * .66, .36, zf), .014, m.steel);
+      rod(car, V(s * .32, .62, zf), V(s * .68, .3, zf), .02, m.accent);
+    }
+    box(.04, .3, .4, m.accent, s * .8, 1.05, -1.65);        // qanot yon devori
+    rod(car, V(s * .3, .6, -1.45), V(s * .3, 1.02, -1.62), .02, m.carbon);
+    rod(car, V(s * .36, .78, -.5), V(s * .3, .5, -.5), .022, m.carbon);   // xavfsizlik yoyi oyoqlari
+  }
+  box(1.6, .035, .55, m.carbon, 0, .17, 1.9);
+  box(.5, .14, .1, m.black, 0, .32, 1.95);
+  box(1.0, .1, .4, m.carbon, 0, .28, -1.75);
+  const wing = box(1.6, .04, .4, m.carbon, 0, 1.05, -1.65); wing.rotation.x = .12;
+  box(1.2, .03, .24, m.carbon, 0, 1.17, -1.7).rotation.x = .25;
+  box(1.1, .06, .05, m.tail, 0, .72, -1.78);
+  add(new THREE.CylinderGeometry(.05, .06, .5, 16), m.chrome, 0, .66, -1.78, car).rotation.x = -1.35;
+  // xavfsizlik yoyi va havo qutisi
+  const hoop = add(new THREE.TorusGeometry(.36, .028, 8, 28, Math.PI), m.carbon, 0, .78, -.5, car);
+  box(.34, .22, .3, m.black, 0, 1.0, -.62);
+  // haydovchi: dubulg'a, vizor, kostyum, rul
+  const drv = new THREE.Group(); drv.position.set(0, 0, -.1); car.add(drv);
+  add(new THREE.BoxGeometry(.36, .4, .26), mat(0x1a1d28, { roughness: .8 }), 0, .86, -.12, drv);
+  add(new THREE.SphereGeometry(.17, 24, 18), mat(0xf4f4f4, { roughness: .25, metalness: .2 }), 0, 1.13, 0, drv);
+  add(new THREE.SphereGeometry(.176, 24, 10, Math.PI / 2 - .85, 1.7, Math.PI / 2 - .32, .62),
+      mat(0xe8b830, { metalness: 1, roughness: .12, envMap }), 0, 1.13, 0, drv);
+  box(.22, .2, .04, m.carbon, 0, .88, .36, drv).rotation.x = -.5;
+  add(new THREE.PlaneGeometry(.4, .1), label('7' + number, 128, 40, '#f4f4f4', '#111'), 0, .5, -1.56, car).rotation.y = Math.PI;
+  for (const s of [-1, 1]) for (const [z, tx] of [[1.25, .8], [-1.05, .82]])
+    addWheel(car, m, s, z, { R: .34, Wd: z > 0 ? .26 : .32, rimR: .23, tx, spokes: 8, rim: m.chrome });
+}
+
+/* ---------- Kelajak konsepti ---------- */
+function buildConcept(car, m, number) {
+  car.wheelR = .5;
+  const box = (w, h, d, mt, x, y, z, p = car) => add(new THREE.BoxGeometry(w, h, d), mt, x, y, z, p);
+  m.body.map = meshTex; m.body.clearcoatRoughness = .02; m.body.metalness = .75; m.body.needsUpdate = true;
+  loft([[-2.5,.4,.45,.75],[-2.2,.75,.4,1.0],[-1.5,.97,.36,1.25],[-.6,.98,.34,1.3],[.4,.95,.34,1.28],
+        [1.3,.97,.34,1.12],[2.0,.85,.34,.9],[2.4,.6,.38,.66],[2.58,.4,.42,.56]], m.body, car, 3.0, [7, 9]);
+  loft([[-1.7,.58,1.1,1.18],[-.9,.78,1.1,1.36],[0,.8,1.1,1.44],[.8,.76,1.08,1.38],[1.5,.62,.96,1.1]], m.glass, car, 2.6);
+  for (const s of [-1, 1]) for (const z of [1.45, -1.45]) {
+    addWheel(car, m, s, z, { R: .5, Wd: .22, rimR: .4, tx: .95, cover: m.body });
+    const flare = add(new THREE.TorusGeometry(.53, .045, 10, 40), m.body, s * 1.0, .5, z, car); flare.rotation.y = Math.PI / 2;
+    box(.02, .55, .035, m.head, s * .985, .68, z + (z > 0 ? .62 : .62));   // yon yorug' chiziqlar
+    box(.012, .55, .012, m.black, s * .985, .72, z > 0 ? .55 : -.55);       // eshik chiziqlari
+  }
+  box(1.3, .035, .04, m.tail, 0, 1.0, -2.47);
+  box(1.2, .03, .04, m.head, 0, .8, 2.45);
+  for (const s of [-1, 1]) box(.28, .03, .05, m.head, s * .5, .72, 2.46).rotation.z = s * -.15;
+  add(new THREE.PlaneGeometry(.5, .13), label('01 UZ ' + number, 256, 66, '#f4f4f4', '#111'), 0, .6, -2.52, car).rotation.y = Math.PI;
+}
+
+// soya dog'i (mashina yo'lga o'tirgandek ko'rinishi uchun)
+function carShadow(car, w, l) {
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  s.rotation.x = -Math.PI / 2; s.position.y = .06; s.renderOrder = 2;
+  car.add(s);
+}
+
+function makeCar(type, color, number) {
+  let car;
+  if (type === 'gt') car = makeGT(new THREE.Color(color), number);
+  else {
+    car = new THREE.Group(); car.wheels = [];
+    const m = carMats(new THREE.Color(color));
+    car.bodyMat = m.body; car.tailMat = m.tail;
+    ({ hyper: buildHyper, mono: buildMono, concept: buildConcept })[type](car, m, number);
+    scene.add(car);
+  }
+  car.rotation.order = 'YXZ';
+  car.type = type;
+  carShadow(car, 3.3, type === 'gt' ? 5.6 : 5.8);
+  return car;
+}
+
 /* ---------- Poygachilar ---------- */
 const LAPS = 3;
 const cars = [
-  ['Siz', 0x1746c9], ['Aziz', 0xd11a1a], ['Bekzod', 0xf2b705],
-  ['Dilshod', 0xdfe6ee], ['Jasur', 0x14161a], ['Sardor', 0x129c6b]
-].map(([name, color], k) => {
-  const slot = k === 0 ? 5 : k - 1;
+  ['Siz', TYPES.hyper.color, 'hyper'], ['Aziz', '#6a1b9a', 'hyper'], ['Bekzod', '#17181c', 'mono'],
+  ['Dilshod', '#c79a82', 'concept'], ['Jasur', '#d11a1a', 'gt'], ['Sardor', '#f2b705', 'hyper']
+].map(([name, color, type], k) => {
+  const slot = k === 0 ? 5 : k - 1;                       // o'yinchi oxirgi o'rindan boshlaydi
   const i = N - 5 - slot * 4, off = slot % 2 ? -3.5 : 3.5;
-  const c = { name, mesh: makeCar(color), idx: i, total: i - N, off, speed: 0, max: rand(54, 62), done: 0 };
+  const c = { name, type, spec: TYPES[type], mesh: makeCar(type, color, [7, 11, 23, 44, 63, 88][k]), idx: i, total: i - N, off, speed: 0, max: rand(54, 62), done: 0 };
   c.mesh.position.copy(at(i, off));
   c.yaw = c.move = Math.atan2(T[i].x, T[i].z);
   c.mesh.rotation.y = c.yaw;
   return c;
 });
 const me = cars[0];
+if (IS_TOUCH) cars.slice(1).forEach(c => c.mesh.traverse(o => { o.castShadow = false; }));   // telefonda soya faqat o'yinchida
+
+/* ---------- Mashina tanlash menyusi ---------- */
+let mode = 'menu', sel = 0, menuAngle = .65, pickedColor = TYPES.hyper.color, clock = -3.5;
+const SWATCHES = ['#6a1b9a', '#1746c9', '#14161a', '#e9edf2', '#d11a1a', '#9aa3ad', '#c79a82', '#f2b705', '#129c6b'];
+function setPlayerCar(type, color) {
+  const old = me.mesh;
+  scene.remove(old);
+  me.type = type; me.spec = TYPES[type];
+  me.mesh = makeCar(type, color, 7);
+  me.mesh.position.copy(old.position);
+  me.mesh.rotation.y = me.yaw;
+}
+function refreshMenu() {
+  const t = TYPES[TYPE_ORDER[sel]];
+  $('cname').textContent = t.name; $('cdesc').textContent = t.desc;
+  t.stats.forEach((v, i) => $('b' + i).style.width = v * 100 + '%');
+  $('swatches').innerHTML = SWATCHES.map(c => `<i data-c="${c}" style="background:${c}" class="${c === pickedColor ? 'on' : ''}"></i>`).join('');
+}
+function pick(i) {
+  sel = (i + TYPE_ORDER.length) % TYPE_ORDER.length;
+  pickedColor = TYPES[TYPE_ORDER[sel]].color;
+  setPlayerCar(TYPE_ORDER[sel], pickedColor);
+  refreshMenu();
+}
+function startRace() {
+  mode = 'race'; clock = -3.5;
+  initAudio();
+  if (IS_TOUCH) {                                         // to'liq ekran va yotiq holat (qo'llab-quvvatlansa)
+    try { document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } catch {}
+  }
+  document.body.classList.remove('menu');
+}
+$('swatches').onclick = e => { const c = e.target.dataset.c; if (c) { pickedColor = c; me.mesh.bodyMat.color.set(c); refreshMenu(); } };
+$('prev').onclick = () => pick(sel - 1);
+$('next').onclick = () => pick(sel + 1);
+$('go').onclick = startRace;
+refreshMenu();
 
 function track(c) {
   let best = 0, bd = Infinity;
@@ -435,17 +885,16 @@ function track(c) {
   return (p.x - P[best].x) * L[best].x + (p.z - P[best].z) * L[best].z;
 }
 
-/* ---------- Boshqaruv (Klaviatura + Sensorli) ---------- */
+/* ---------- Boshqaruv ---------- */
 const keys = {};
-const touch = { gas: false, brake: false, left: false, right: false, drift: false, nitro: false };
-let view = 0, paused = false, clock = -3.5, nitro = 100;
-
-function resetCar() {
-  me.mesh.position.copy(P[me.idx]); me.speed = 0;
-  me.yaw = me.move = Math.atan2(T[me.idx].x, T[me.idx].z);
-}
-
+let view = 0, paused = false, nitro = 100;
 addEventListener('keydown', e => {
+  if (mode === 'menu') {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') pick(sel - 1);
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') pick(sel + 1);
+    else if (e.code === 'Enter' || e.code === 'Space') startRace();
+    e.preventDefault(); return;
+  }
   keys[e.code] = true;
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   if (e.repeat) return;
@@ -455,62 +904,111 @@ addEventListener('keydown', e => {
   if (e.code === 'Enter' && me.done) location.reload();
 });
 addEventListener('keyup', e => keys[e.code] = false);
-addEventListener('blur', () => {
-  Object.keys(keys).forEach(k => keys[k] = false);
-  Object.keys(touch).forEach(k => touch[k] = false);
-});
+addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k] = false));
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  composer?.setSize(innerWidth, innerHeight);
 });
-
-function bindTouch(id, prop) {
-  const el = $(id);
-  const set = (v, ev) => {
-    if (ev) ev.preventDefault();
-    touch[prop] = v;
-    el.classList.toggle('active', v);
-  };
-  el.addEventListener('pointerdown', e => set(true, e));
-  el.addEventListener('pointerup', e => set(false, e));
-  el.addEventListener('pointercancel', e => set(false, e));
-  el.addEventListener('pointerleave', e => { if (e.buttons === 0) set(false, e); });
-}
-bindTouch('b-gas', 'gas');
-bindTouch('b-brake', 'brake');
-bindTouch('b-left', 'left');
-bindTouch('b-right', 'right');
-bindTouch('b-drift', 'drift');
-bindTouch('b-nitro', 'nitro');
-
-$('btn-cam').onclick = () => { view = (view + 1) % 3; };
-$('btn-rst').onclick = resetCar;
-$('btn-pause').onclick = () => { paused = !paused; };
-
 const down = (...c) => c.some(k => keys[k]);
+function resetCar() {
+  me.mesh.position.copy(P[me.idx]); me.speed = 0;
+  me.yaw = me.move = Math.atan2(T[me.idx].x, T[me.idx].z);
+}
+
+// Sensorli tugmalar (ko'p barmoqli): har biri klaviatura tugmasi o'rnida ishlaydi
+document.querySelectorAll('#touch [data-k]').forEach(b => {
+  const k = b.dataset.k;
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { b.setPointerCapture(e.pointerId); } catch {}
+    if (mode === 'race') keys[k] = true;
+    b.classList.add('on');
+  });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => { keys[k] = false; b.classList.remove('on'); });
+});
+$('bSnd').onclick = () => { muted = !muted; $('bSnd').textContent = muted ? '🔇' : '🔊'; };
+$('bCam').onclick = () => view = (view + 1) % 3;
+$('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? '▶' : '⏸'; };
+$('bReset').onclick = resetCar;
+$('rot').onclick = () => $('rot').classList.add('gone');
+$('msg').onclick = () => { if (me.done) location.reload(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'race') paused = true; });
+
+/* ---------- Ovoz: dvigatel, shamol, shina chiyillashi (Web Audio) ---------- */
+let audio = null, muted = false;
+function initAudio() {
+  try {
+    if (audio) { audio.A.resume(); return; }
+    const A = new (window.AudioContext || window.webkitAudioContext)();
+    const master = A.createGain(); master.gain.value = .55; master.connect(A.destination);
+    const lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
+    const eng = A.createGain(); eng.gain.value = 0; lp.connect(eng); eng.connect(master);
+    const o1 = A.createOscillator(), o2 = A.createOscillator();
+    o1.type = 'sawtooth'; o2.type = 'square'; o2.detune.value = 8;
+    const g2 = A.createGain(); g2.gain.value = .35;
+    o1.connect(lp); o2.connect(g2); g2.connect(lp); o1.start(); o2.start();
+    const buf = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const noise = (type, f, q) => {
+      const src = A.createBufferSource(); src.buffer = buf; src.loop = true;
+      const bp = A.createBiquadFilter(); bp.type = type; bp.frequency.value = f; bp.Q.value = q;
+      const g = A.createGain(); g.gain.value = 0; src.connect(bp); bp.connect(g); g.connect(master); src.start();
+      return g;
+    };
+    audio = { A, master, o1, o2, lp, eng, wind: noise('lowpass', 600, .4), screech: noise('bandpass', 2600, 7) };
+  } catch (e) { audio = null; }
+}
+function updateAudio() {
+  if (!audio) return;
+  const t = audio.A.currentTime, live = mode === 'race' && !paused && clock > 0 && !muted;
+  const kmh = Math.abs(me.speed) * 3.6, gear = Math.min(6, 1 + (kmh / 50 | 0));
+  const rpm = Math.min(8, 1 + (kmh % 50) / 50 * 5 + (gear > 1 ? 1.5 : 0));
+  const f = 38 + rpm * 21 + (me.boost ? 14 : 0);
+  audio.o1.frequency.setTargetAtTime(f, t, .05); audio.o2.frequency.setTargetAtTime(f * .5, t, .05);
+  audio.lp.frequency.setTargetAtTime(380 + rpm * 230 + (me.thr ? 500 : 0), t, .08);
+  audio.eng.gain.setTargetAtTime(live ? .09 + (me.thr ? .11 : 0) + (me.boost ? .05 : 0) : 0, t, .08);
+  audio.wind.gain.setTargetAtTime(live ? Math.min(kmh / 280, 1) * .3 : 0, t, .1);
+  audio.screech.gain.setTargetAtTime(live && me.slide ? .09 : 0, t, .05);
+  audio.master.gain.setTargetAtTime(muted ? 0 : .55, t, .05);
+}
 
 /* ---------- Drift tutuni ---------- */
-const smoke = Array.from({ length: 36 }, () => {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(.4, 6, 5), new THREE.MeshBasicMaterial({ color: 0xdddddd, transparent: true, opacity: 0, depthWrite: false }));
+const smoke = Array.from({ length: 90 }, () => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(.4, 8, 6), new THREE.MeshBasicMaterial({ color: 0xdddddd, transparent: true, opacity: 0, depthWrite: false }));
   scene.add(m); return m;
 });
 let smokeI = 0;
+function puff(p, color, op) {
+  const s = smoke[smokeI++ % smoke.length];
+  s.position.copy(p); s.scale.setScalar(1); s.material.color.set(color); s.material.opacity = op;
+}
+// Shina izlari: asfaltda qoladigan qora chiziqlar
+const SKID_MAX = 900, skid = new THREE.InstancedMesh(new THREE.PlaneGeometry(.26, 1.2),
+  new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), SKID_MAX);
+skid.frustumCulled = false; skid.count = 0; scene.add(skid);
+const skidObj = new THREE.Object3D(); skidObj.rotation.order = 'YXZ';
+let skidI = 0;
+function addSkid(p, ang) {
+  skidObj.position.set(p.x, .045, p.z); skidObj.rotation.set(-Math.PI / 2, ang, 0); skidObj.updateMatrix();
+  skid.setMatrixAt(skidI % SKID_MAX, skidObj.matrix);
+  skid.count = Math.min(++skidI, SKID_MAX); skid.instanceMatrix.needsUpdate = true;
+}
 
 /* ---------- Fizika ---------- */
 function updatePlayer(dt) {
-  const gas = !me.done && (down('KeyW', 'ArrowUp') || touch.gas);
-  const brake = down('KeyS', 'ArrowDown') || touch.brake;
-  const steer = ((down('KeyA', 'ArrowLeft') || touch.left) ? 1 : 0) - ((down('KeyD', 'ArrowRight') || touch.right) ? 1 : 0);
-  const drift = down('Space') || touch.drift;
-  const boost = gas && (down('ShiftLeft', 'ShiftRight') || touch.nitro) && nitro > 0;
+  const gas = !me.done && down('KeyW', 'ArrowUp'), brake = down('KeyS', 'ArrowDown');
+  const steer = (down('KeyA', 'ArrowLeft') ? 1 : 0) - (down('KeyD', 'ArrowRight') ? 1 : 0);
+  const drift = down('Space');
+  const boost = gas && down('ShiftLeft', 'ShiftRight') && nitro > 0;
 
-  if (gas) me.speed += (boost ? 34 : 18) * (1 - me.speed / (boost ? 88 : 72)) * dt;
+  if (gas) me.speed += (boost ? me.spec.acc * 1.9 : me.spec.acc) * (1 - me.speed / (boost ? me.spec.top * 1.22 : me.spec.top)) * dt;
   if (brake) me.speed -= (me.speed > 0 ? 38 : 10) * dt;
   me.speed -= me.speed * (gas ? .03 : .2) * dt;
   me.speed = Math.max(me.speed, -12);
 
   const grip = Math.min(Math.abs(me.speed) / 12, 1) / (1 + Math.abs(me.speed) / 55);
-  me.yaw += steer * grip * (drift ? 2.5 : 1.7) * Math.sign(me.speed) * dt;
+  me.yaw += steer * grip * me.spec.grip * (drift ? 2.5 : 1.7) * Math.sign(me.speed) * dt;
   const diff = Math.atan2(Math.sin(me.yaw - me.move), Math.cos(me.yaw - me.move));
   me.move += diff * Math.min((drift ? 2.2 : 9) * dt, 1);
 
@@ -518,8 +1016,8 @@ function updatePlayer(dt) {
   me.mesh.position.z += Math.cos(me.move) * me.speed * dt;
 
   const lat = track(me);
-  if (Math.abs(lat) > W / 2 + 1) me.speed -= me.speed * .6 * dt;
-  if (Math.abs(lat) > LIMIT) {
+  if (Math.abs(lat) > W / 2 + 1) me.speed -= me.speed * .6 * dt;     // yo'l chetida sekinlashish
+  if (Math.abs(lat) > LIMIT) {                                      // to'siqqa urilish
     const push = (Math.abs(lat) - LIMIT) * Math.sign(lat);
     me.mesh.position.addScaledVector(L[me.idx], -push);
     me.speed *= 1 - 1.5 * dt;
@@ -530,11 +1028,12 @@ function updatePlayer(dt) {
 
   const sliding = Math.abs(diff) > .12 && me.speed > 15;
   nitro = THREE.MathUtils.clamp(nitro + (boost ? -28 : sliding ? 18 : 3) * dt, 0, 100);
-  if (sliding) {
-    const s = smoke[smokeI++ % smoke.length];
-    s.position.set(rand(-1, 1), .3, -1.8).applyMatrix4(me.mesh.matrixWorld);
-    s.scale.setScalar(1); s.material.opacity = .45;
-  }
+  me.boost = boost; me.thr = gas ? 1 : 0; me.slide = sliding;
+  const fwd = new THREE.Vector3(Math.sin(me.yaw), 0, Math.cos(me.yaw)), lft = new THREE.Vector3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
+  const rear = side => me.mesh.position.clone().addScaledVector(fwd, -1.4).addScaledVector(lft, side * .95);
+  if (sliding || (brake && me.speed > 32)) for (const sd of [-1, 1]) addSkid(rear(sd), me.move);
+  if (sliding) puff(rear(rand(-1, 1)).setY(.3), 0xdddddd, .45);
+  else if (Math.abs(lat) > W / 2 + 1.5 && me.speed > 8) puff(rear(rand(-1, 1)).setY(.3), 0xa8946b, .4);
   me.mesh.rotation.y = me.yaw;
   me.mesh.wheels.forEach(w => { if (w.front) w.pivot.rotation.y = steer * .35; });
 }
@@ -565,74 +1064,148 @@ function collide() {
 }
 
 /* ---------- Interfeys ---------- */
-const map = $('map').getContext('2d');
-const fmt = t => `${t / 60 | 0}:${(t % 60).toFixed(2).padStart(5, '0')}`;
+const dash = $('dash').getContext('2d'), map = $('map').getContext('2d');
+const fmt = t => `${t / 60 | 0}:${(t % 60).toFixed(3).padStart(6, '0')}`;
+
+function gauge(x, value, max, label) {
+  const g = dash, a0 = Math.PI * .75, span = Math.PI * 1.5;
+  g.beginPath(); g.arc(x, 90, 72, 0, 7); g.fillStyle = 'rgba(8,10,14,.7)'; g.fill();
+  g.lineWidth = 2; g.strokeStyle = '#ddd'; g.beginPath(); g.arc(x, 90, 66, a0, a0 + span); g.stroke();
+  g.font = '11px Arial'; g.fillStyle = '#fff';
+  for (let i = 0; i <= 8; i++) {
+    const a = a0 + span * i / 8;
+    g.fillText(Math.round(max * i / 8), x + Math.cos(a) * 52, 90 + Math.sin(a) * 52);
+  }
+  const a = a0 + span * Math.min(value / max, 1);
+  g.strokeStyle = '#ff3b30'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(x, 90); g.lineTo(x + Math.cos(a) * 62, 90 + Math.sin(a) * 62); g.stroke();
+  g.fillText(label, x, 135);
+}
 
 function drawHUD() {
-  const kmh = Math.round(Math.abs(me.speed) * 3.6);
-  $('spd-val').textContent = kmh;
-  $('nitro-bar').style.width = `${nitro}%`;
+  const kmh = Math.abs(me.speed) * 3.6;
+  const gear = me.speed < -1 ? 'R' : Math.min(6, 1 + (kmh / 50 | 0));
+  const rpm = Math.min(8, 1 + (kmh % 50) / 50 * 5 + (gear > 1 ? 1.5 : 0));
+  dash.clearRect(0, 0, 520, 170);
+  dash.textAlign = 'center'; dash.textBaseline = 'middle';
+  gauge(80, kmh, 320, 'km/soat');
+  gauge(440, kmh < 2 ? 1 : rpm, 8, 'x1000 rpm');
+  dash.fillStyle = 'rgba(8,10,14,.7)'; dash.fillRect(180, 55, 160, 100);
+  dash.fillStyle = '#fff';
+  dash.font = 'bold 34px Arial'; dash.fillText(Math.round(kmh), 230, 85);
+  dash.font = 'bold 44px Arial'; dash.fillText(gear, 308, 85);
+  dash.font = '11px Arial'; dash.fillText(`NITRO ${nitro | 0}%`, 260, 122);
+  dash.fillStyle = '#333'; dash.fillRect(194, 134, 132, 8);
+  dash.fillStyle = '#29b6ff'; dash.fillRect(194, 134, 1.32 * nitro, 8);
 
-  const mw = $('map').width, mh = $('map').height;
-  const mx = p => mw * .88 - (p.x + 5) * (mw * .003), mz = p => mh * .55 - (p.z + 15) * (mh * .002);
-  map.clearRect(0, 0, mw, mh);
+  const mx = p => 150 - (p.x + 5) * .5, mz = p => 82 - (p.z + 15) * .3;
+  map.clearRect(0, 0, 170, 150);
   map.beginPath(); P.forEach(p => map.lineTo(mx(p), mz(p))); map.closePath();
-  map.strokeStyle = '#fff'; map.lineWidth = 2; map.stroke();
+  map.strokeStyle = '#fff'; map.lineWidth = 3; map.stroke();
   [...cars].reverse().forEach(c => {
     map.fillStyle = c === me ? '#ff3b30' : '#ffd60a';
-    map.beginPath(); map.arc(mx(c.mesh.position), mz(c.mesh.position), c === me ? 4 : 2.5, 0, 7); map.fill();
+    map.beginPath(); map.arc(mx(c.mesh.position), mz(c.mesh.position), c === me ? 5 : 3, 0, 7); map.fill();
   });
 
   const order = [...cars].sort((a, b) => (a.done && b.done) ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.total - a.total);
   const place = order.indexOf(me) + 1;
   $('pos').textContent = `${place}/${cars.length}`;
   $('lap').textContent = `${THREE.MathUtils.clamp(Math.floor(me.total / N) + 1, 1, LAPS)}/${LAPS}`;
+  $('board').innerHTML = order.map((c, i) => `<div class="${c === me ? 'me' : ''}">${i + 1}. ${c.name}</div>`).join('');
   $('time').textContent = fmt(me.done || Math.max(clock, 0));
-
-  if (me.done) {
-    $('msg').innerHTML = `MARRA! ${place}-o'rin<div class="sub"><button class="mini-btn" onclick="location.reload()">QAYTA O'YNASH</button></div>`;
-    $('msg').style.pointerEvents = 'auto';
-  } else {
-    $('msg').style.pointerEvents = 'none';
-    $('msg').innerHTML = paused ? 'PAUZA' : clock < 0 ? Math.min(3, Math.ceil(-clock)) : clock < 1 ? 'OLG\'A!' : '';
-  }
+  $('msg').style.pointerEvents = me.done ? 'auto' : 'none';
+  $('msg').innerHTML = paused ? 'PAUZA'
+    : me.done ? `MARRA! ${place}-o'rin<div style="font-size:24px">${IS_TOUCH ? 'Ekranga bosing' : 'Enter'}: qayta o'ynash</div>`
+    : clock < 0 ? Math.min(3, Math.ceil(-clock)) : clock < 1 ? 'OLG\'A!' : '';
 }
+
+/* ---------- Post-ishlov (faqat kompyuterda): yorug'lik nurlanishi ---------- */
+let composer = null;
+if (!IS_TOUCH) (async () => {
+  try {
+    const base = 'three/addons/postprocessing/';
+    const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all(
+      ['EffectComposer', 'RenderPass', 'UnrealBloomPass', 'OutputPass'].map(n => import(base + n + '.js')));
+    const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+    const c = new EffectComposer(renderer, rt);
+    c.setPixelRatio(renderer.getPixelRatio()); c.setSize(innerWidth, innerHeight);
+    c.addPass(new RenderPass(scene, camera));
+    c.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .4, .55, 1.0));
+    c.addPass(new OutputPass());
+    composer = c;
+  } catch (e) { console.warn("Post-ishlov o'chirildi:", e); }
+})();
 
 /* ---------- Asosiy sikl ---------- */
 const camPos = new THREE.Vector3(), look = new THREE.Vector3();
-let last = performance.now(), first = true;
+let last = performance.now(), first = true, fovBoost = 0;
 renderer.setAnimationLoop(now => {
   const dt = Math.min((now - last) / 1000, .05); last = now;
   if (!paused) {
-    clock += dt;
-    if (clock >= 0) {
+    if (mode === 'race') clock += dt;
+    if (mode === 'race' && clock >= 0) {
       updatePlayer(dt);
       cars.slice(1).forEach(c => updateAI(c, dt));
       collide();
       cars.forEach(c => {
-        c.mesh.wheels.forEach(w => w.w.rotation.x += c.speed * dt / .48);
+        c.mesh.wheels.forEach(w => w.w.rotation.x += c.speed * dt / c.mesh.wheelR);
         if (!c.done && c.total >= N * LAPS) c.done = clock;
       });
     }
+    cars.forEach(c => {                                  // kuzov og'ishi va eshiklar
+      const m = c.mesh, yr = Math.atan2(Math.sin(c.yaw - (c.py ?? c.yaw)), Math.cos(c.yaw - (c.py ?? c.yaw))) / Math.max(dt, .001);
+      c.py = c.yaw;
+      const acc = (c.speed - (c.ps ?? c.speed)) / Math.max(dt, .001); c.ps = c.speed;
+      c.roll = (c.roll || 0) + (THREE.MathUtils.clamp(yr * c.speed * .0016, -.07, .07) - (c.roll || 0)) * Math.min(dt * 6, 1);
+      c.pit = (c.pit || 0) + (THREE.MathUtils.clamp(-acc * .0022, -.045, .045) - (c.pit || 0)) * Math.min(dt * 5, 1);
+      m.rotation.z = c.roll; m.rotation.x = c.pit;
+      if (m.tailMat) {                                     // tormozda orqa chiroqlar yonadi
+        const braking = c === me ? mode === 'race' && down('KeyS', 'ArrowDown') && me.speed > 2 : acc < -4;
+        m.tailMat.emissiveIntensity += ((braking ? 4.2 : 1.4) - m.tailMat.emissiveIntensity) * Math.min(dt * 14, 1);
+      }
+      if (m.doors) {
+        m.doorAng += ((mode === 'menu' && c === me ? 1.05 : 0) - m.doorAng) * Math.min(dt * 3, 1);
+        m.doors.forEach(d => d.rotation.z = d.side * m.doorAng);
+      }
+    });
     smoke.forEach(s => { s.material.opacity = Math.max(0, s.material.opacity - dt * .7); s.scale.addScalar(dt * 2.5); s.position.y += dt; });
   }
 
-  const f = new THREE.Vector3(Math.sin(me.move), 0, Math.cos(me.move));
-  const [back, high] = [[8.5, 3], [13, 5.5], [-.6, 1.55]][view];
-  const want = me.mesh.position.clone().addScaledVector(f, -back).setY(high);
-  if (first || view === 2) camPos.copy(want); else camPos.lerp(want, 1 - Math.exp(-9 * dt));
-  first = false;
-  camera.position.copy(camPos);
-  look.copy(me.mesh.position).addScaledVector(f, 8).setY(1.2);
-  camera.lookAt(look);
-  camera.fov = (isMobile ? 64 : 58) + Math.max(me.speed, 0) * .22;
+  if (mode === 'menu') {                                // mashina atrofida aylanuvchi kamera
+    menuAngle += dt * .3;
+    const a = me.yaw + menuAngle, c = me.mesh.position;
+    const dist = innerWidth / innerHeight < 1.2 ? 12 : 8;
+    camPos.set(c.x + Math.sin(a) * dist, 1.5 + Math.sin(menuAngle * .7) * .35, c.z + Math.cos(a) * dist);
+    camera.position.copy(camPos);
+    camera.lookAt(c.x, .7, c.z);
+    camera.fov = innerWidth / innerHeight < 1.2 ? 56 : 40;
+    const wide = innerWidth / innerHeight > 1.2;
+    camera.setViewOffset(innerWidth, innerHeight, wide ? -innerWidth * .13 : 0, wide ? 0 : -innerHeight * .1, innerWidth, innerHeight);
+    first = true;
+  } else {
+    camera.clearViewOffset();
+    const f = new THREE.Vector3(Math.sin(me.move), 0, Math.cos(me.move));
+    const [back, high] = [[8.5, 3], [13, 5.5], [-.6, 1.55]][view];
+    const want = me.mesh.position.clone().addScaledVector(f, -back).setY(high);
+    if (first || view === 2) camPos.copy(want); else camPos.lerp(want, 1 - Math.exp(-9 * dt));
+    first = false;
+    camera.position.copy(camPos);
+    const shake = Math.max(0, me.speed - 38) / 60 * (me.boost ? 2 : 1) * (clock > 0 ? 1 : 0);   // tezlikda titrash
+    camera.position.x += rand(-1, 1) * shake * .05; camera.position.y += rand(-1, 1) * shake * .04;
+    look.copy(me.mesh.position).addScaledVector(f, 8).setY(1.2);
+    camera.lookAt(look);
+    fovBoost += ((me.boost ? 9 : 0) - fovBoost) * Math.min(dt * 4, 1);
+    const asp = innerWidth / innerHeight;
+    camera.fov = (58 + Math.max(me.speed, 0) * .25 + fovBoost) * (asp < 1 ? 1 + (1 - asp) * .8 : 1);
+  }
   camera.updateProjectionMatrix();
 
   sky.position.copy(camera.position);
   sun.position.copy(me.mesh.position).add(new THREE.Vector3(50, 80, 30));
   sun.target.position.copy(me.mesh.position);
   drawHUD();
-  renderer.render(scene, camera);
+  updateAudio();
+  composer ? composer.render() : renderer.render(scene, camera);
 });
 </script>
 </body>
