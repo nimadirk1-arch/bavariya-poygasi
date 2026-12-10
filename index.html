@@ -93,6 +93,22 @@
   #bio small{display:block;opacity:.65;font-size:11px;letter-spacing:.15em}
   #bioDesc{letter-spacing:.02em!important;text-transform:none!important;font-size:12px!important}
   @media(max-aspect-ratio:6/5){#bio{margin-top:8px}}
+  #coins{position:absolute;right:5vw;top:5vh;font:700 14px Arial;color:#ffd66b;letter-spacing:.06em;text-align:right}
+  #opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+  #opts button,.gbtns button{margin:3px 0;padding:8px 11px;border-radius:6px;border:1px solid #3a4a6a;background:#1a2436;color:#fff;cursor:pointer;font:13px Arial}
+  #garage{display:none;position:fixed;inset:0;z-index:20;background:rgba(5,7,12,.85);align-items:center;justify-content:center;font-family:'Segoe UI',Arial,sans-serif;color:#fff}
+  #garage.on{display:flex}
+  .gin{width:min(480px,92vw);max-height:90vh;overflow:auto;background:#101621;border:1px solid #2b3a55;border-radius:10px;padding:18px 20px}
+  .gin h2{margin:0 0 4px;letter-spacing:.2em;font-size:18px;color:#9db8ff}
+  #gcoins{color:#ffd66b;font-weight:700;margin-bottom:6px}
+  .grow{margin:12px 0}
+  .grow h4{margin:0 0 6px;font-size:12px;letter-spacing:.12em;color:#9db8ff;text-transform:uppercase;font-weight:600}
+  .gbtns button.on{background:#1f6fe5;border-color:#7cb6ff}
+  .gbtns button:disabled{opacity:.4}
+  .urow{display:flex;justify-content:space-between;align-items:center;margin:6px 0;font-size:14px}
+  .urow button{padding:7px 12px;border-radius:6px;border:0;background:#1f6fe5;color:#fff;cursor:pointer}
+  .urow button:disabled{background:#2a3446;cursor:default}
+  .gclose{margin-top:10px;width:100%;padding:11px;border:0;border-radius:6px;background:#2a3446;color:#fff;cursor:pointer;font-size:14px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -105,6 +121,7 @@
 <div id="msg" class="hud"></div>
 <div id="vig"></div>
 <div id="hudbtns"><button id="bSnd" title="Ovoz">🔊</button><button id="bCam" title="Kamera">📷</button><button id="bPause" title="Pauza">⏸</button><button id="bReset" title="Trassaga qaytish">↻</button></div>
+<div id="garage"><div class="gin"><h2>GARAJ</h2><div id="gcoins"></div><div id="gbody"></div><button id="gClose" class="gclose">Yopish</button></div></div>
 <div id="rot">Yaxshiroq o'ynash uchun telefonni <b>yotiq</b> (gorizontal) holatga o'tkazing<br><small>(yopish uchun bosing)</small></div>
 <div id="touch">
   <div class="tpad left"><button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button></div>
@@ -112,6 +129,7 @@
 </div>
 <div id="menu">
   <div id="mtitle">BAVARIYA POYGASI</div>
+<div id="coins"></div>
   <div id="minfo">
     <div id="cname"></div><div id="cdesc"></div>
     <div class="bar"><span>Tezlik</span><i><b id="b0"></b></i></div>
@@ -119,6 +137,7 @@
     <div class="bar"><span>Boshqaruv</span><i><b id="b2"></b></i></div>
     <div id="swatches"></div>
     <div id="bio"><button id="bioP">‹</button><div class="biot"><small>MUHIT</small><b id="bioName"></b><small id="bioDesc"></small></div><button id="bioX">›</button></div>
+    <div id="opts"><button id="mBtn"></button><button id="wBtn"></button><button id="gyBtn"></button><button id="gBtn">GARAJ</button></div>
   </div>
   <button id="prev" class="arrow">‹</button><button id="next" class="arrow">›</button>
   <button id="go">POYGANI BOSHLASH ▸</button>
@@ -473,6 +492,33 @@ function label(text, w, h, bg, fg) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshStandardMaterial({ map: t, roughness: .5 });
 }
+// Yarim-halqali loft: faqat tashqi (x>0) yoki pastki/ustki qismni qoplaydi, ochiq chetlar
+function loftArc(sections, material, parent, power = 2.6, M = 18, arc = [0, Math.PI]) {
+  const [a0, a1] = arc;
+  const n = sections.length, rows = [];
+  for (let i = 0; i < n - 1; i++) for (let k = 0; k < 6; k++) {
+    const t = k / 6, p = [0, 1, 2, 3].map(q => sections[THREE.MathUtils.clamp(i + q - 1, 0, n - 1)]);
+    rows.push([0, 1, 2, 3].map(c => .5 * (2 * p[1][c] + (p[2][c] - p[0][c]) * t +
+      (2 * p[0][c] - 5 * p[1][c] + 4 * p[2][c] - p[3][c]) * t * t +
+      (3 * p[1][c] - p[0][c] - 3 * p[2][c] + p[3][c]) * t * t * t)));
+  }
+  rows.push(sections[n - 1]);
+  const pos = [], idx = [], curveP = v => Math.sign(v) * Math.abs(v) ** (2 / power), W = M + 1;
+  for (const [z, hw, lo, hi] of rows) for (let j = 0; j <= M; j++) {
+    const a = a0 + (a1 - a0) * j / M;
+    pos.push(hw * curveP(Math.cos(a)), (lo + hi) / 2 + (hi - lo) / 2 * curveP(Math.sin(a)), z);
+  }
+  for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < M; j++) {
+    const a = i * W + j, b = a + 1, d = a + W;
+    idx.push(a, b, d, b, b + W, d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  const mm = material.clone(); mm.side = THREE.DoubleSide;
+  return add(g, mm, 0, 0, 0, parent);
+}
+
 function makeGT(color, number) {
   // Murakkab shaklli sport sedan: mushakdor kuzov, to'lqinsimon yon chiziq, havo kanallari, batafsil old va orqa
   const car = new THREE.Group();
@@ -524,13 +570,18 @@ function makeGT(color, number) {
     box(.02, .03, 3.2, accent, s * 1.0, .72, -.2);
     // Tom reylingi
     box(.03, .03, 1.7, chrome, s * .62, 1.5, -.2);
-    // Old g'ildirak qanotlari (torus yoylari)
+    // G'ildirak qanotlari: tanadan chiqqan, tashqariga bo'rtgan (loftArc)
     for (const z of [1.5, -1.5]) {
-      const arch = add(new THREE.TorusGeometry(.44, .05, 10, 26, Math.PI), body, s * 1.0, .36, z, car);
-      arch.rotation.y = Math.PI / 2;
-      const liner = add(new THREE.TorusGeometry(.41, .02, 8, 26, Math.PI), black, s * .99, .36, z, car);
-      liner.rotation.y = Math.PI / 2;
+      const fl = loftArc([[z - .55, .9, .3, .62], [z - .3, 1.0, .3, .8], [z, 1.05, .3, .88],
+                           [z + .3, 1.0, .3, .8], [z + .55, .9, .3, .62]], body, car, 2.6, 22, [-.1 * Math.PI, .62 * Math.PI]);
+      fl.scale.x = s;
+      const gap = loftArc([[z - .5, .88, .3, .6], [z, .92, .3, .7], [z + .5, .88, .3, .6]], black, car, 2.6, 22, [-.1 * Math.PI, .62 * Math.PI]);
+      gap.scale.x = s;
     }
+    // Yon bo'rtma (bagaj tomonida) va yelka chizig'i
+    const hc = loftArc([[-2.25, .9, .4, .9], [-1.95, 1.02, .36, .98], [-1.5, 1.04, .34, 1.0], [-1.0, 1.0, .36, .92]],
+                       body, car, 2.6, 22, [-.12 * Math.PI, .5 * Math.PI]);
+    hc.scale.x = s;
   }
   // Katta panjara: ikki qavat, xrom ramka
   box(1.1, .26, .06, black, 0, .6, 2.4);
@@ -538,6 +589,7 @@ function makeGT(color, number) {
   box(.9, .03, .06, chrome, 0, .48, 2.42);
   for (let k = 0; k < 6; k++) box(.02, .22, .05, chrome, -.45 + k * .18, .6, 2.43);
   box(1.4, .18, .18, black, 0, .36, 2.4);                               // pastki havo kiraveri
+  loftArc([[2.1, .9, .24, .42], [2.3, .94, .24, .42], [2.44, .72, .26, .4]], black, car, 2.6, 22, [1.05 * Math.PI, 1.95 * Math.PI]);
   box(.6, .04, .08, carbon, 0, .26, 2.44);                              // bamper lablari
   // Kapot: havo ventilyatsiya tirqishlari
   for (let k = 0; k < 3; k++) box(.36, .02, .06, black, 0, 1.0, .9 + k * .16);
@@ -1078,17 +1130,21 @@ function buildVegetation(b) {
   if (b.tuft[1]) plant(crossGeometry(1.6, .7), tex(b.tuft[0]), tuftSpots(Math.round(b.tuft[1] * q)), false);
   buildMountains(b);
 }
-function applyBiome(b) {
-  curBiome = b;
+function applyLight(b) {
   skyU.uTop.value = hexV(b.sky[0]); skyU.uBot.value = hexV(b.sky[1]); skyU.uCloud.value = hexV(b.sky[2]);
   skyU.uSun.value = hexV(b.sunC); skyU.uCover.value = b.cover; skyU.uSunI.value = b.sunI;
   scene.fog.color.set(b.fog); scene.fog.near = b.fogN; scene.fog.far = b.fogF;
   hemi.color.set(b.hemi[0]); hemi.groundColor.set(b.hemi[1]); hemi.intensity = b.hemi[2];
   sun.color.set(b.sunC); sun.intensity = b.sunDir;
   renderer.toneMappingExposure = b.exposure;
-  roadMat.color.set(b.road);
+  roadMat.color.set(b.road); roadMat.roughness = .82;
+}
+function applyBiome(b) {
+  curBiome = b;
+  applyLight(b);
   rebuildGround(b);
   buildVegetation(b);
+  applyWeather();
 }
 function pickBio(i) {
   bioIdx = (i + BIOMES.length) % BIOMES.length;
@@ -1135,8 +1191,164 @@ function detailCar(car, color, type) {
   }
 }
 
+/* ---------- Garaj, tanga, rejimlar, ob-havo, giroskop ---------- */
+const SAVE_KEY = 'bavariya_save_v1';
+let G = { coins: 0, paint: 0, wheel: 0, neon: 0, eng: 0, grip: 0, nit: 0, mode: 0, weather: 0, giro: false, best: null };
+try { Object.assign(G, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) {}
+const saveG = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (e) {} };
+const MODES = [{ id: 'race', name: 'Poyga', laps: 3 }, { id: 'time', name: 'Vaqtga qarshi', laps: 1 }];
+const WEATHER = [{ id: 'sun', name: 'Quyoshli' }, { id: 'night', name: 'Tun' }, { id: 'rain', name: "Yomg'ir" }, { id: 'snow', name: 'Qor' }];
+const PAINTS = [{ name: 'Oddiy' }, { name: 'Metallik' }, { name: 'Mat' }, { name: 'Xameleon' }];
+const WHEELS = [{ name: 'Xrom', hex: 0xc9ced6 }, { name: 'Oltin', hex: 0xd3a145 }, { name: 'Qora', hex: 0x18181c }];
+const NEONS = [{ name: "Yo'q", hex: null }, { name: 'Ko\'k', hex: 0x2a8cff }, { name: 'Qizil', hex: 0xff2a2a }, { name: 'Yashil', hex: 0x2aff6a }];
+const UPGS = [{ key: 'eng', name: 'Dvigatel' }, { key: 'grip', name: 'Tutqich' }, { key: 'nit', name: 'Nitro' }];
+const UPG_COST = [400, 800, 1400];
+const PRIZE = [500, 300, 200, 120, 60, 30];
+const fmtBest = t => `${t / 60 | 0}:${(t % 60).toFixed(2).padStart(5, '0')}`;
+let gyro = 0, victoryA = 0;
+let ownGyro = false;
+
+function applyUpg(spec) {
+  spec.top *= 1 + .06 * G.eng; spec.acc *= 1 + .05 * G.eng; spec.grip *= 1 + .08 * G.grip;
+  spec.nitDrain = 1 - .12 * G.nit;
+  return spec;
+}
+function applyGarage() {
+  const car = me.mesh;
+  if (!car) return;
+  const b = car.bodyMat;
+  if (b) {
+    const p = G.paint;
+    b.metalness = [.45, .95, 0, .6][p]; b.roughness = [.34, .16, .95, .25][p];
+    b.clearcoat = p === 2 ? 0 : 1; b.envMapIntensity = p === 1 ? 1.6 : 1; b.needsUpdate = true;
+  }
+  car.paintXam = G.paint === 3;
+  car.traverse(o => {
+    const mt = o.material;
+    if (!mt || Array.isArray(mt)) return;
+    if (mt.userData.chk === undefined) { mt.userData.chk = true; mt.userData.chrome = mt.metalness >= .99 && mt.roughness <= .3; }
+    if (mt.userData.chrome) mt.color.setHex(WHEELS[G.wheel].hex);
+  });
+  const old = car.getObjectByName('neon'); if (old) car.remove(old);
+  const hex = NEONS[G.neon].hex;
+  if (hex != null) {
+    const nm = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.4), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: .6, blending: THREE.AdditiveBlending, depthWrite: false }));
+    nm.rotation.x = -Math.PI / 2; nm.position.y = .1; nm.name = 'neon';
+    car.add(nm);
+  }
+}
+
+// Yomg'ir va qor zarrachalari
+const RAIN_N = 1400, SNOW_N = 1200;
+const rainPos = new Float32Array(RAIN_N * 6), rainX = new Float32Array(RAIN_N), rainY = new Float32Array(RAIN_N), rainZ = new Float32Array(RAIN_N);
+for (let k = 0; k < RAIN_N; k++) { rainX[k] = rand(-35, 35); rainY[k] = rand(-5, 25); rainZ[k] = rand(-35, 35); }
+const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+const rainLines = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xbfd4e6, transparent: true, opacity: .4, depthWrite: false }));
+rainLines.frustumCulled = false; rainLines.visible = false; scene.add(rainLines);
+const snowPos = new Float32Array(SNOW_N * 3), snowX = new Float32Array(SNOW_N), snowY = new Float32Array(SNOW_N), snowZ = new Float32Array(SNOW_N);
+for (let k = 0; k < SNOW_N; k++) { snowX[k] = rand(-30, 30); snowY[k] = rand(-3, 20); snowZ[k] = rand(-30, 30); }
+const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+const snowPts = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: .22, transparent: true, opacity: .85, depthWrite: false }));
+snowPts.frustumCulled = false; snowPts.visible = false; scene.add(snowPts);
+
+function updateFx(dt) {
+  const w = WEATHER[G.weather].id, c = camera.position;
+  if (w === 'rain') {
+    for (let k = 0; k < RAIN_N; k++) {
+      rainY[k] -= 30 * dt;
+      if (rainY[k] < c.y - 8) { rainX[k] = c.x + rand(-35, 35); rainZ[k] = c.z + rand(-35, 35); rainY[k] = c.y + rand(4, 24); }
+      const o = k * 6;
+      rainPos[o] = rainX[k]; rainPos[o + 1] = rainY[k]; rainPos[o + 2] = rainZ[k];
+      rainPos[o + 3] = rainX[k]; rainPos[o + 4] = rainY[k] + .7; rainPos[o + 5] = rainZ[k];
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+  } else if (w === 'snow') {
+    for (let k = 0; k < SNOW_N; k++) {
+      snowY[k] -= 2.2 * dt; snowX[k] += Math.sin(snowY[k] * .7 + k) * .6 * dt;
+      if (snowY[k] < c.y - 8) { snowX[k] = c.x + rand(-30, 30); snowZ[k] = c.z + rand(-30, 30); snowY[k] = c.y + rand(3, 22); }
+      snowPos[k * 3] = snowX[k]; snowPos[k * 3 + 1] = snowY[k]; snowPos[k * 3 + 2] = snowZ[k];
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+  }
+}
+
+// Ob-havo va tun: biome yorug'ligi ustiga qo'shiladi
+function applyWeather() {
+  if (!curBiome) return;
+  applyLight(curBiome);
+  const w = WEATHER[G.weather].id;
+  const sky = (t, bt, c, sc, cov, si) => {
+    skyU.uTop.value = hexV(t); skyU.uBot.value = hexV(bt); skyU.uCloud.value = hexV(c);
+    skyU.uSun.value = hexV(sc); skyU.uCover.value = cov; skyU.uSunI.value = si;
+  };
+  const fog = (c, n, f) => { scene.fog.color.set(c); scene.fog.near = n; scene.fog.far = f; };
+  if (w === 'night') {
+    sky('#03050c', '#121a2e', '#1a2238', '#000000', 2, 0);
+    fog('#0b1224', 60, 520); sun.intensity = .16; sun.color.set('#8fa6d8');
+    hemi.color.set('#4a5f94'); hemi.groundColor.set('#10141f'); hemi.intensity = .4;
+    roadMat.color.set('#2a2e38'); roadMat.roughness = .6; renderer.toneMappingExposure = .95;
+  } else if (w === 'rain') {
+    sky('#38424c', '#7a8793', '#5b6670', '#dfe6ee', .2, .3);
+    fog('#6c7782', 100, 650); sun.intensity = .5;
+    hemi.color.set('#c8d6e4'); hemi.groundColor.set('#2a3036'); hemi.intensity = .9;
+    roadMat.color.set('#2c2f34'); roadMat.roughness = .3;
+  } else if (w === 'snow') {
+    sky('#b8c8d6', '#eef3f7', '#ffffff', '#fff8ea', .3, .5);
+    fog('#e6edf3', 90, 520); sun.intensity = .8; hemi.intensity = 1;
+    roadMat.color.set('#bfc8d2'); roadMat.roughness = .9;
+  }
+  rainLines.visible = w === 'rain';
+  snowPts.visible = w === 'snow';
+}
+
+// Menyu yorliqlari va tugmalar
+function labels() {
+  $('mBtn').textContent = `Rejim: ${MODES[G.mode].name}`;
+  $('wBtn').textContent = `Ob-havo: ${WEATHER[G.weather].name}`;
+  $('gyBtn').textContent = `Giroskop: ${G.giro ? 'yoqilgan' : "o'chiq"}`;
+  $('coins').textContent = `Tanga: ${G.coins}` + (G.best != null ? `  ·  Eng yaxshi: ${fmtBest(G.best)}` : '');
+}
+function buildGarage() {
+  const row = (title, list, key, sel) => `<div class="grow"><h4>${title}</h4><div class="gbtns">` +
+    list.map((x, i) => `<button data-g="${key}:${i}" class="${i === sel ? 'on' : ''}">${x.name}</button>`).join('') + `</div></div>`;
+  $('gcoins').textContent = `Tanga: ${G.coins}`;
+  $('gbody').innerHTML = row("Bo'yoq turi", PAINTS, 'paint', G.paint) + row('Disklar', WHEELS, 'wheel', G.wheel) +
+    row('Neon chiroq', NEONS, 'neon', G.neon) +
+    `<div class="grow"><h4>Tuning</h4>` + UPGS.map(u => {
+      const lv = G[u.key], c = UPG_COST[lv];
+      return `<div class="urow"><span>${u.name}: ${lv}/3</span><button data-g="up:${u.key}" ${lv >= 3 || G.coins < c ? 'disabled' : ''}>${lv >= 3 ? 'MAX' : c + ' tanga'}</button></div>`;
+    }).join('') + `</div>`;
+}
+$('gBtn').onclick = () => { buildGarage(); $('garage').classList.add('on'); };
+$('gClose').onclick = () => { $('garage').classList.remove('on'); labels(); };
+$('gbody').onclick = e => {
+  const t = e.target.dataset.g;
+  if (!t) return;
+  const [k, v] = t.split(':');
+  if (k === 'paint') G.paint = +v;
+  else if (k === 'wheel') G.wheel = +v;
+  else if (k === 'neon') G.neon = +v;
+  else if (k === 'up') {
+    const lv = G[v], c = UPG_COST[lv];
+    if (lv >= 3 || G.coins < c) return;
+    G.coins -= c; G[v]++;
+    setPlayerCar(me.type, pickedColor);          // tuning bilan mashinani qayta yasash
+  }
+  saveG(); applyGarage(); buildGarage(); labels();
+};
+$('mBtn').onclick = () => { G.mode = (G.mode + 1) % MODES.length; saveG(); labels(); };
+$('wBtn').onclick = () => { G.weather = (G.weather + 1) % WEATHER.length; saveG(); applyWeather(); labels(); };
+$('gyBtn').onclick = () => {
+  if (G.giro) { G.giro = false; saveG(); labels(); return; }
+  if (!('DeviceOrientationEvent' in window)) { $('gyBtn').textContent = "Giroskop: qurilmada yo'q"; return; }
+  const req = DeviceOrientationEvent.requestPermission;
+  if (typeof req === 'function') req.call(DeviceOrientationEvent).then(r => { G.giro = r === 'granted'; saveG(); labels(); }).catch(() => labels());
+  else { G.giro = true; saveG(); labels(); }
+};
+addEventListener('deviceorientation', e => { if (G.giro && e.gamma != null) gyro = THREE.MathUtils.clamp(e.gamma / 25, -1, 1); });
+
 /* ---------- Poygachilar ---------- */
-const LAPS = 3;
+let LAPS = 3;
 const cars = [
   ['Siz', TYPES.hyper.color, 'hyper'], ['Aziz', '#6a1b9a', 'hyper'], ['Bekzod', '#17181c', 'mono'],
   ['Dilshod', '#c79a82', 'concept'], ['Jasur', '#d11a1a', 'gt'], ['Sardor', '#f2b705', 'hyper']
@@ -1158,10 +1370,11 @@ const SWATCHES = ['#6a1b9a', '#1746c9', '#14161a', '#e9edf2', '#d11a1a', '#9aa3a
 function setPlayerCar(type, color) {
   const old = me.mesh;
   scene.remove(old);
-  me.type = type; me.spec = TYPES[type];
+  me.type = type; me.spec = applyUpg({ ...TYPES[type] });
   me.mesh = makeCar(type, color, 7);
   me.mesh.position.copy(old.position);
   me.mesh.rotation.y = me.yaw;
+  applyGarage();
 }
 function refreshMenu() {
   const t = TYPES[TYPE_ORDER[sel]];
@@ -1176,6 +1389,8 @@ function pick(i) {
   refreshMenu();
 }
 function startRace() {
+  LAPS = MODES[G.mode].laps; me.paid = false;
+  setPlayerCar(me.type, pickedColor);
   mode = 'race'; clock = -3.5;
   initAudio();
   if (IS_TOUCH) {                                         // to'liq ekran va yotiq holat (qo'llab-quvvatlansa)
@@ -1189,7 +1404,9 @@ $('next').onclick = () => pick(sel + 1);
 $('bioP').onclick = () => pickBio(bioIdx - 1);
 $('bioX').onclick = () => pickBio(bioIdx + 1);
 $('go').onclick = startRace;
+setPlayerCar(me.type, pickedColor);
 refreshMenu();
+labels();
 
 function track(c) {
   let best = 0, bd = Infinity;
@@ -1209,6 +1426,7 @@ function track(c) {
 const keys = {};
 let view = 0, paused = false, nitro = 100;
 addEventListener('keydown', e => {
+  if ($('garage').classList.contains('on')) return;
   if (mode === 'menu') {
     if (e.code === 'ArrowUp' || e.code === 'KeyW') pickBio(bioIdx - 1);
     else if (e.code === 'ArrowDown' || e.code === 'KeyS') pickBio(bioIdx + 1);
@@ -1320,7 +1538,7 @@ function addSkid(p, ang) {
 /* ---------- Fizika ---------- */
 function updatePlayer(dt) {
   const gas = !me.done && down('KeyW', 'ArrowUp'), brake = down('KeyS', 'ArrowDown');
-  const steer = (down('KeyA', 'ArrowLeft') ? 1 : 0) - (down('KeyD', 'ArrowRight') ? 1 : 0);
+  const steer = THREE.MathUtils.clamp((down('KeyA', 'ArrowLeft') ? 1 : 0) - (down('KeyD', 'ArrowRight') ? 1 : 0) - gyro, -1, 1);
   const drift = down('Space');
   const boost = gas && down('ShiftLeft', 'ShiftRight') && nitro > 0;
 
@@ -1349,8 +1567,9 @@ function updatePlayer(dt) {
   }
 
   const sliding = Math.abs(diff) > .12 && me.speed > 15;
-  nitro = THREE.MathUtils.clamp(nitro + (boost ? -28 : sliding ? 18 : 3) * dt, 0, 100);
+  nitro = THREE.MathUtils.clamp(nitro + (boost ? -28 * me.spec.nitDrain : sliding ? 18 : 3) * dt, 0, 100);
   me.boost = boost; me.thr = gas ? 1 : 0; me.slide = sliding;
+  if (boost) puff(me.mesh.position.clone().addScaledVector(new THREE.Vector3(Math.sin(me.yaw), 0, Math.cos(me.yaw)), -2.4).setY(.5), 0xff7a22, .6);
   const fwd = new THREE.Vector3(Math.sin(me.yaw), 0, Math.cos(me.yaw)), lft = new THREE.Vector3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
   const rear = side => me.mesh.position.clone().addScaledVector(fwd, -1.4).addScaledVector(lft, side * .95);
   if (sliding || (brake && me.speed > 32)) for (const sd of [-1, 1]) addSkid(rear(sd), me.move);
@@ -1431,6 +1650,13 @@ function drawHUD() {
 
   const order = [...cars].sort((a, b) => (a.done && b.done) ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.total - a.total);
   const place = order.indexOf(me) + 1;
+  if (me.done && !me.paid) {
+    me.paid = true;
+    const isT = MODES[G.mode].id === 'time';
+    G.coins += isT ? 200 : (PRIZE[place - 1] || 0);
+    if (isT && (G.best == null || me.done < G.best)) G.best = me.done;
+    saveG(); labels();
+  }
   $('pos').textContent = `${place}/${cars.length}`;
   $('lap').textContent = `${THREE.MathUtils.clamp(Math.floor(me.total / N) + 1, 1, LAPS)}/${LAPS}`;
   $('board').innerHTML = order.map((c, i) => `<div class="${c === me ? 'me' : ''}">${i + 1}. ${c.name}</div>`).join('');
@@ -1491,6 +1717,7 @@ renderer.setAnimationLoop(now => {
         m.doors.forEach(d => d.rotation.z = d.side * m.doorAng);
       }
     });
+    if (me.mesh.paintXam && me.mesh.bodyMat) me.mesh.bodyMat.color.setHSL((performance.now() / 9000 + me.speed * .002) % 1, .8, .42);
     smoke.forEach(s => { s.material.opacity = Math.max(0, s.material.opacity - dt * .7); s.scale.addScalar(dt * 2.5); s.position.y += dt; });
   }
 
@@ -1505,6 +1732,12 @@ renderer.setAnimationLoop(now => {
     const wide = innerWidth / innerHeight > 1.2;
     camera.setViewOffset(innerWidth, innerHeight, wide ? -innerWidth * .13 : 0, wide ? 0 : -innerHeight * .1, innerWidth, innerHeight);
     first = true;
+  } else if (me.done) {
+    victoryA += dt * .35;
+    const c = me.mesh.position;
+    camera.clearViewOffset();
+    camera.position.set(c.x + Math.sin(victoryA) * 7, 1.6, c.z + Math.cos(victoryA) * 7);
+    camera.lookAt(c.x, .8, c.z); camera.fov = 45;
   } else {
     camera.clearViewOffset();
     const f = new THREE.Vector3(Math.sin(me.move), 0, Math.cos(me.move));
@@ -1526,6 +1759,7 @@ renderer.setAnimationLoop(now => {
   sky.position.copy(camera.position);
   sun.position.copy(me.mesh.position).add(new THREE.Vector3(50, 80, 30));
   sun.target.position.copy(me.mesh.position);
+  updateFx(dt);
   drawHUD();
   updateAudio();
   composer ? composer.render() : renderer.render(scene, camera);
